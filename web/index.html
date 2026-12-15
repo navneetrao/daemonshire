@@ -1,0 +1,83 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Daemonshire</title><link rel="stylesheet" href="style.css"></head>
+<body class="daemonshire steam">
+<canvas id="towerCanvas" aria-label="Daemonshire tower. Select a gnome to inspect its session."></canvas>
+<header><span class="cog" aria-hidden="true">⚙</span><svg width="36" height="36" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><path d="M4 16H36V23H4ZM7 23V36H33V23M20 16V36M20 16C-4 15 12 -6 20 16C44 15 28 -6 20 16Z"/></svg>
+<div class="brand" id="brand">Daemonshire</div><span id="badge"></span><i></i>
+<button id="folders" hidden>Session paths</button>
+<button id="monitor" aria-pressed="false">Journal</button>
+<button id="reportBtn">Report</button>
+<div id="modes" role="group" aria-label="Session mode"><button id="liveMode" aria-pressed="false">Live</button><button id="historyMode" aria-pressed="false">History</button><button id="demoMode" aria-pressed="false">Demo</button></div><button class="primary" id="open" hidden>Choose dates</button></header>
+<aside><small id="sector">CLOCK TOWER</small><h1 id="title">Tower overview</h1>
+<div id="stats"></div><select hidden id="day" aria-label="Jump to day"></select>
+<div id="towerSwitch" role="group" aria-label="Tower by provider, active agent counts" hidden>
+<button id="towerBoth" aria-pressed="true">Both</button>
+<button id="towerClaude" aria-pressed="false">Claude</button>
+<button id="towerCodex" aria-pressed="false">Codex</button>
+</div>
+<div id="counter"></div>
+<div id="coverage" hidden></div>
+<button id="agentPeak" hidden>Peak activity</button>
+<button id="filePeak" hidden>Show busiest file groups</button>
+<button id="nextHelper" hidden>Next sub-agent →</button>
+<section><div class="row"><small id="feedTitle">JOURNAL</small><i></i><button id="viewAll">View all ↗</button></div><div id="workPanel" hidden>
+<div class="row"><label for="followAgent">Work in focus</label><select id="followAgent" aria-label="Follow a gnome"></select></div>
+<div id="workDetails"></div>
+<div class="row"><small id="recentTitle">RECENT ACTIVITY</small><i></i><button id="hideDetails" aria-pressed="false">Hide names &amp; text</button></div>
+</div><div id="feed"></div></section></aside>
+<footer><div class="bar"><button id="restart" title="Restart">↺</button><button class="primary" id="play" aria-label="Pause">Ⅱ</button><div class="time"><b id="clock"></b><span id="end"></span></div>
+<span id="liveNote" role="status" hidden></span><button id="replayWrites" hidden>Replay file activity</button><button id="stop" hidden>Stop live</button><div class="track"><canvas id="ticks"></canvas><input id="seek" type="range" min="0" max="10000" value="0" aria-label="Replay position"></div>
+<select id="speed" aria-label="Replay speed"><option>0.5×</option><option selected>1×</option><option>2×</option><option>5×</option><option>10×</option><option>50×</option><option id="smartOption" value="fit">Smart tour</option></select></div>
+<div class="legend"><span id="context">Synthetic activity</span><i></i><span>SPACE TO PAUSE</span></div></footer>
+<dialog id="loader" aria-labelledby="loadTitle"><div class="row"><small>LOCAL SESSIONS</small><i></i><button id="close" aria-label="Close">✕</button></div>
+<h2 id="loadTitle">Replay history</h2>
+<div id="local"><div class="row"><small>SESSION SOURCE</small><i></i><button id="editFolders" hidden>Edit paths</button></div>
+<div class="sources"><button data-source="Codex" id="codex" aria-pressed="true">Codex</button><button data-source="Claude Code" id="claude" aria-pressed="false">Claude Code</button><button id="both" aria-pressed="false">Both</button></div></div>
+<div id="feedPaths" hidden>
+<p>Enter a session folder or a single .jsonl file for each provider. Live and History share these paths. Subfolders are included.</p>
+<label id="codexFolder">Codex sessions<input id="codexPath" type="text" placeholder="~/.codex/sessions" autocomplete="off" spellcheck="false" aria-describedby="codexStatus"><span id="codexStatus"></span></label>
+<label id="claudeFolder">Claude Code projects<input id="claudePath" type="text" placeholder="~/.claude/projects" autocomplete="off" spellcheck="false" aria-describedby="claudeStatus"><span id="claudeStatus"></span></label>
+<label id="workspaceOption" class="opt"><input type="checkbox" id="workspace" checked> Include Work Mode file activity</label>
+<p id="workspaceHelp" class="privacyText">Watch dated work and outputs folders in ~/Documents/Codex. Helper markers can identify individual gnomes. Only file metadata is used.</p>
+<details id="markerHelp"><summary>Track Work Mode helpers</summary>
+<p>Include these instructions in a future task with a shared Work Mode folder. Each helper must write its own markers.</p>
+<textarea readonly aria-label="Helper tracking instructions" rows="6">For each sub-agent, assign a unique short alphanumeric ID for this run. Have each helper create a new empty file in work/daemonshire/ inside the shared Work Mode workspace at each milestone. Name it ID.01.start.daemonshire on arrival, ID.02.edit.daemonshire or ID.02.test.daemonshire on progress, and ID.03.done.daemonshire on completion. Use increasing sequence numbers and never overwrite a marker. Use read, edit, test, done or stop as appropriate. Create the folder first. Keep these files out of the deliverable.</textarea></details>
+<div class="row"><button id="checkPaths">Check paths</button><button id="restorePaths">Restore defaults</button></div>
+<p class="privacyText">Use an absolute path or start with <code>~/</code>. Leave a field blank to use its default. Changes are saved on this computer.</p>
+</div>
+<div id="historyOptions">
+<div class="row period"><select id="period" aria-label="Replay period"><option value="1" selected>Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="dates">Custom dates</option><option value="month">Full month</option><option value="all">All dates</option></select><i></i>
+<button id="prevMonth" aria-label="Previous month">‹</button><input type="month" id="month" aria-label="Calendar month"><button id="nextMonth" aria-label="Next month">›</button></div>
+<div id="calendar" aria-label="Sessions per local day"></div>
+<div id="dates" hidden><label>From<input type="date" id="from"></label><label>Through<input type="date" id="through"></label></div>
+<div id="selection" aria-live="polite"></div>
+<label class="opt" id="groupOption" hidden><input type="checkbox" id="groupFiles" checked> Show estimated file groups as gnomes</label>
+<div class="privacyText">Per replay · 2,000 sessions · 100,000 events · 32 MiB of event data</div>
+</div>
+<progress hidden id="progress"></progress>
+<p id="note" role="status">Find and replay sessions on this computer. Activity stays local.</p>
+<button id="manual">Choose files instead</button>
+<div id="pick" hidden><div class="row"><button id="folder">Add folder</button><input type="file" webkitdirectory multiple id="dir" hidden><button id="browse">Add files</button><input type="file" multiple accept=".jsonl" hidden id="files"></div></div>
+<details id="preferences"><summary>Journal details and privacy</summary>
+<label class="opt"><input type="checkbox" id="names" checked> Show project and file names</label>
+<label class="opt"><input type="checkbox" id="excerpts" checked> Show requests, replies, commands and result summaries</label>
+<p class="privacyText">Work details stay local and may contain sensitive text. Uncheck to load metadata only. Hide names &amp; text under Journal → View all before screen sharing.</p></details>
+
+<div id="filters" hidden><div class="row"><span id="count"></span><i></i><button id="all">Select all</button><button id="clear">Clear files</button></div>
+<details id="reviewFiles"><summary>Review files by last modified date</summary><div id="list"></div></details></div>
+<div class="row actions"><i></i><button id="import" class="primary" >Replay sessions</button></div></dialog>
+<dialog id="report"><div class="row"><small id="reportLabel">DAEMONSHIRE</small><i></i><button id="dismiss" aria-label="Close report">✕</button></div>
+<h2 id="reportHeading">Activity report</h2><small>TOWER HONORS · SELECT TO REVISIT</small><div id="honors"></div><div id="metrics"></div><p id="reportNote"></p><button class="primary" id="again">Replay from start</button></dialog>
+<dialog id="history" aria-label="Activity history">
+<div class="row"><small>DAEMONSHIRE  /  ACTIVITY</small><i></i><button id="back" aria-label="Close activity">✕</button></div>
+<h2>Activity log</h2>
+<p>Select an event to inspect it. Press Play to resume playback or return to the latest live activity.</p>
+<div class="row"><input type="search" id="search" placeholder="Search by project, file, action or character…" aria-label="Search activity">
+<select id="filterTeam" aria-label="Provider"><option value="">All sources</option><option>Codex</option><option>Claude Code</option><option>Work Mode</option></select>
+<select id="filterKind" aria-label="Action"><option value="">All events</option><option value="File change">File activity</option><option value="Request">Requests</option><option value="Survey">Research</option><option value="Construct">Edits</option><option value="Execute">Commands</option><option value="Deploy drone">Delegation</option><option value="Transmit">Messages</option><option value="Tool call">Other tools</option><option value="Tool result">Results</option><option value="Response">Replies</option><option value="Fault">Faults</option><option value="Aborted">Cancellations</option><option value="Launch">Turn starts</option><option value="Return">Turn ends</option></select></div>
+<div class="row"><label class="opt"><input type="checkbox" id="privacy"> Hide names &amp; text</label><i></i><span id="matches"></span></div>
+<div id="rows"></div>
+<div class="row"><button id="earlier">← Earlier</button><i></i><button id="later">Later →</button></div>
+</dialog>
+<button id="pinnedEvent" hidden></button>
+<div id="status" role="status"></div>
+<script type="module" src="app.js"></script></body></html>

@@ -1,0 +1,29 @@
+{
+  "name": "daemonshire",
+  "license": "MIT",
+  "version": "0.1.0",
+  "description": "A local steampunk tower for watching and replaying Codex and Claude Code sessions.",
+  "type": "module",
+  "bin": {
+    "daemonshire": "./bin/daemonshire.js"
+  },
+  "files": [
+    "bin/",
+    "server.js",
+    "feeds.js",
+    "live.js",
+    "workspace.js",
+    "web/",
+    "README.md",
+    "GUIDE.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
