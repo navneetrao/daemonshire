@@ -1,5 +1,7 @@
 # Daemonshire
 
+[![npm version](https://img.shields.io/npm/v/daemonshire)](https://www.npmjs.com/package/daemonshire)
+
 Watch Claude Code and Codex work in a steampunk clock tower. Each gnome represents a session. Follow it from the Observatory to the Forge, then open the journal to see the request, file edits and test results.
 
 ![Daemonshire demo with three gnomes in each room](web/demo.png)
@@ -14,7 +16,7 @@ For live monitoring and automatic session discovery, use Node.js 20 or newer. Fr
 node server.js --open
 ```
 
-After Daemonshire is published to npm, you can run it without cloning the repository:
+Run the published npm package without cloning the repository:
 
 ```sh
 npx daemonshire --open
