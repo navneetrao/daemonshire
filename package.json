@@ -2,7 +2,23 @@
   "name": "daemonshire",
   "license": "MIT",
   "version": "0.1.0",
-  "description": "A local steampunk tower for watching and replaying Codex and Claude Code sessions.",
+  "description": "A local dashboard for watching and replaying Claude Code and OpenAI Codex sessions.",
+  "keywords": [
+    "ai-agents",
+    "claude-code",
+    "codex",
+    "developer-tools",
+    "session-replay",
+    "session-viewer"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/navneetrao/daemonshire.git"
+  },
+  "homepage": "https://github.com/navneetrao/daemonshire#readme",
+  "bugs": {
+    "url": "https://github.com/navneetrao/daemonshire/issues"
+  },
   "type": "module",
   "bin": {
     "daemonshire": "./bin/daemonshire.js"
