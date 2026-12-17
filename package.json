@@ -1,7 +1,7 @@
 {
   "name": "daemonshire",
   "license": "MIT",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A local dashboard for watching and replaying Claude Code and OpenAI Codex sessions.",
   "keywords": [
     "ai-agents",
