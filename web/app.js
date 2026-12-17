@@ -2,8 +2,9 @@ import {replayTour,fileGroupPeak,planTower,honors,towerStory,towerFrame,initTowe
 import {logPanel} from './activity.js'
 import {groupWorkspaceFiles,replayWarning,replayBudget,ReplayLimit,production,indexDays,dateKey,summarize,timeline,readEvents,monthRange,recentDays,dateRange} from './parse.js'
 const $=s=>document.getElementById(s),dialog=document.querySelector('dialog')
+if(matchMedia('(prefers-reduced-motion: reduce)').matches)$('whimsy').value='off'
 let live=null,expanded=false,savedReplay=null
-let events=[],now=0,duration=0,playing=true,lastIndex=-1,demo=true
+let events=[],now=0,duration=0,playing=true,lastIndex=-1,demo=true,whimsySeed=Math.random()
 const clock=t=>[Math.floor(t/60),Math.floor(t%60)].map(n=>String(n).padStart(2,'0')).join(':')
 function play(p){
   if(live){
@@ -143,7 +144,7 @@ $('reportBtn').onclick=showReport
 $('dismiss').onclick=()=>{$('report').close();play(resumeReport)}
 $('report').oncancel=()=>play(resumeReport)
 $('again').onclick=()=>{$('report').close();$('restart').onclick()}
-function rewind(){arrangeTower([]);tower.reset();moveTo(0);playedThrough=-1}
+function rewind(){whimsySeed=Math.random();arrangeTower([]);tower.reset();moveTo(0);playedThrough=-1}
 function load(records,isDemo,info=''){
   if(!records.length){$('note').textContent='No supported timestamped events found. Try another session file.';return}
   if(isDemo)rememberHistory()
@@ -810,7 +811,7 @@ function frame(ts){
   const summary=towerSource?towerSource+' · '+plan.counts[towerSource]+' working':
     events[idx].packages.toLocaleString()+(events[idx].packages===1?' dispatch':' dispatches')
   $('counter').textContent=summary+(waiting?' · '+waiting+' awaiting input':'')
-  tower.drawStage({moments,opening:seeked&&pinned===null&&opening,privateView:!!$('privacy').checked,now,delta,cinema:false,playing,actors:plan.visible,hidden:plan.hidden,packages:events[idx].packages,ending,focus:events[idx].agent,rate,jump:seeked})
+  tower.drawStage({moments,opening:seeked&&pinned===null&&opening,privateView:!!$('privacy').checked,now,delta,cinema:false,playing,actors:plan.visible,hidden:plan.hidden,packages:events[idx].packages,ending,focus:events[idx].agent,rate,whimsy:$('whimsy').value,whimsySeed,jump:seeked})
   if(live)firstLiveFrame=false
   if(ending>=1&&!finished){finished=true;showReport()}
   seeked=false

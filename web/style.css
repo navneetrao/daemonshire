@@ -196,6 +196,8 @@ body.expanded aside #day,body.expanded aside #counter{display:none!important}
 #workspaceHelp{margin-top:0}
 @media(max-width:800px){.watching .bar{flex-wrap:wrap}#liveNote{min-width:50%}}
 #calendar button[aria-current=date]{outline:2px solid #9aedcf;outline-offset:-2px}
+.bar #whimsy{max-width:140px}
+@media(max-width:760px){.bar #whimsy{max-width:96px}}
 
 #towerSwitch:not([hidden]){display:flex;gap:2px;padding:3px;margin-top:9px;background:#130e10e8;border:1px solid #cda76966;border-radius:10px}
 #towerSwitch button{flex:1;padding:7px 3px;font-size:12px;white-space:nowrap;color:#ebd5b9;background:transparent;border:0;border-radius:7px}
