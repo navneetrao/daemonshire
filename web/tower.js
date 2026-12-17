@@ -106,6 +106,7 @@ export function createShift(workingOnly=false){
    const visible=[]
    for(const actor of latest.values()){
      const age=live?(now-actor.t)/1000:now-actor.at
+     actor.age=age
      if(workingOnly){
        if(actor.waiting)continue
        if(actor.offDuty||(!actor.pending&&age>(actor.fileGroup?24:12))){
@@ -308,14 +309,13 @@ export function initTower(surface,c){
    c.drawImage(art[10],slot%3*512,floor(slot/3)*512,512,512,x-size/2,y-size/2,size,size)
  }
  const flights=new Map(),sparks=new Map()
- let badges=[],announcement=null
+ let badges=[]
  function clearEffects(){
-   flights.clear();sparks.clear();badges=[];announcement=null
+   flights.clear();sparks.clear();badges=[]
  }
  function startEffects(frame,render){
    if(!frame)return
    badges=frame.earned
-   if(frame.medals.length)announcement={slot:frame.medals.at(-1),start:t}
    for(const [agent,kind] of frame.effects){
      const p=render.find(p=>p.e.agent===agent)||crew.get(agent)
      if(!p)continue
@@ -388,8 +388,7 @@ export function initTower(surface,c){
      }
    }
    if(!badges.length)return
-   // The center beam doubles as a permanent, clickable record of this run.
-   const show=announcement&&t-announcement.start<3
+   // The center beam is a permanent, clickable record of this run.
    const center=600
    box(center-112,367,224,26,'#211416')
    for(let i=0;i<4;i++){
@@ -401,14 +400,6 @@ export function initTower(surface,c){
        dot(x,380,12,'#452a21');dot(x,380,9,'#281a18')
        dot(x,380,3,'#986739')
      }
-   }
-   if(show){
-     const slot=announcement.slot
-     c.save();c.textAlign='center';c.textBaseline='middle'
-     box(715,367,230,26,'#231518')
-     c.font='bold 16px Georgia';c.fillStyle='#ffe2a5'
-     c.fillText('✦  '+honors[slot][0]+' earned',830,380,220)
-     c.restore()
    }
  }
  function mote(x,y,r,col){
@@ -455,6 +446,94 @@ export function initTower(surface,c){
    [[146,76,10,11],[176,91,6,10]],[[104,37,10,8],[131,29,9,7]],[[137,40,10,9],[158,37,6,8]],
    [[147,75,10,11],[177,90,6,10]],[[108,29,10,8],[132,27,7,7]],[[139,36,10,9],[161,33,5,8]]
  ]
+ // A per-replay seed changes the choreography on restart; within a replay,
+ // beats follow the paused animation clock and never reroll frame by frame.
+ function idleBeat(agent,mood,eligible,rate,seed,room){
+   if(!eligible||agent<0||mood==='off'||mood==='parade'||rate>5)return null
+   const variation=floor((Number(seed)||0)*4096)
+   const solo=['hop','peek','stretch','sneeze','flutter']
+   const rooms=['telescope','feather','cog','bubble']
+   if(mood==='rooms'||mood==='both'){
+     const offset=((agent*5.37+(variation%1300)/100)%31+31)%31
+     const phase=(t+offset)%31
+     if(phase<=3.1)return {kind:rooms[room%rooms.length],progress:phase/3.1,intensity:1}
+     if(mood==='rooms')return null
+   }
+   if(mood==='solo'||mood==='both'){
+     const offset=((agent*4.17+(variation%1800)/100)%13+13)%13
+     const clock=t+offset,cycle=floor(clock/13),phase=clock%13
+     if(phase<=1.55)return {kind:solo[Math.abs(agent+cycle*3+variation)%solo.length],progress:phase/1.55,intensity:1}
+   }
+   return null
+ }
+ function gear(x,y,r,angle){
+   c.save();c.translate(x,y);c.rotate(angle)
+   for(let i=0;i<8;i++){c.save();c.rotate(i*PI/4);box(-r*.16,-r*.95,r*.32,r*.3,'#e8bf72');c.restore()}
+   dot(0,0,r*.78,'#d79643');dot(0,0,r*.48,'#2c1b18');dot(0,0,r*.16,'#e7bd78')
+   c.restore()
+ }
+ function starParade(mood,seed,rate){
+   if(mood!=='parade'||rate>5)return
+   const period=43,offset=(Number(seed)||0)*17.3,phase=(t+offset)%period
+   if(phase>3.8)return
+   const u=phase/3.8,x=44+1112*u,y=18+sin(u*PI*4)*6
+   c.save()
+   for(let i=5;i>=0;i--){
+     const q=max(0,u-i*.018),tx=44+1112*q,ty=18+sin(q*PI*4)*6
+     mote(tx,ty,2.4*(1-i/7),'#ffe29a')
+   }
+   bird(x,y,62*sin(PI*u),t*3+offset)
+   c.restore()
+ }
+ function idleDecoration(beat,x,y,s){
+   if(!beat)return
+   const u=beat.progress,ease=sin(PI*u)
+   s*=beat.intensity||1
+   if(beat.kind==='sneeze'){
+     // A tiny powder puff and three drifting stars; this never changes event state.
+     const puff=1-u
+     for(let i=0;i<3;i++){
+       const q=(u*1.8+i*.29)%1,px=x+s*.25+i*7+sin(q*PI)*8,py=y-s*.88-q*25
+       dot(px,py,2+5*q,'#fff2d088')
+     }
+     light(x+s*.3,y-s*.82,12*puff,'#ffe6ad77')
+   }else if(beat.kind==='peek'){
+     for(let i=0;i<3;i++){
+       const q=(u*1.4+i*.34)%1
+       mote(x+s*.28+sin(q*PI*2)*12,y-s*.95-q*23,2*(1-q),'#ffe69a')
+     }
+   }else if(beat.kind==='hop'){
+     for(let i=0;i<2;i++){
+       const q=(u+i*.5)%1
+       mote(x+(i?1:-1)*s*.24,y-s*.9-q*19,2.2*(1-q),'#aaffdc')
+     }
+   }else if(beat.kind==='stretch'){
+     for(let i=0;i<4;i++){
+       const a=i*PI/2+u*PI,r=s*(.34+.1*ease)
+       mote(x+cos(a)*r,y-s*.7+sin(a)*r*.6,2.4*ease,'#ffe89e')
+     }
+   }else if(beat.kind==='flutter'){
+     const a=u*PI*2
+     bird(x+cos(a)*s*.38,y-s*.72+sin(a)*s*.2,66*ease,t*2)
+   }else if(beat.kind==='telescope'){
+     const q=(u*1.2)%1,tx=x-s*.48+q*s*.96,ty=y-s*.88-sin(q*PI)*s*.48
+     mote(tx,ty,3.2*(1-u*.4),'#fff1a9')
+   }else if(beat.kind==='feather'){
+     const q=u,tx=x+s*.46-s*.9*q,ty=y-s*.98+sin(q*PI)*s*.14
+     c.save();c.translate(tx,ty);c.rotate(-.6+q*1.2)
+     dot(0,0,s*.055,'#e3bb78',s*.19)
+     c.strokeStyle='#fff0be';c.lineWidth=1.4;c.beginPath();c.moveTo(-s*.08,0);c.lineTo(s*.08,0);c.stroke();c.restore()
+   }else if(beat.kind==='cog'){
+     const q=u,tx=x-s*.48+s*.96*q,ty=y-7-sin(q*PI)*7
+     gear(tx,ty,9+ease*2,q*PI*4)
+   }else if(beat.kind==='bubble'){
+     const q=min(1,u*1.25),tx=x+s*.32+sin(q*PI*2)*s*.16,ty=y-s*.45-q*s*.92
+     if(u<.82){
+       dot(tx,ty,8+q*10,'#b8f2e655');dot(tx-4,ty-5,2.4,'#f2fff6cc')
+       c.strokeStyle='#deffefaa';c.lineWidth=1;c.beginPath();c.arc(tx,ty,8+q*10,0,PI*2);c.stroke()
+     }else for(let i=0;i<6;i++)mote(tx+cos(i*PI/3)*q*20,ty+sin(i*PI/3)*q*20,2*(1-u),'#d6ffd2')
+   }
+ }
  function restPose(e,x,y,s,moving,dir,u,lens){
    const col=moving?2:e.waking?1:0,red=e.src==='Claude Code'
    const lift=moving?abs(sin(u*13))*6:e.waking?sin(e.wakeProgress*PI)*15:sin(u*2.3)*1.8
@@ -612,7 +691,7 @@ export function initTower(surface,c){
    p.x+=(tx-p.x)*v;p.y+=(ty-p.y)*v
    if(v===1){p.x=tx;p.y=ty;p.route.shift()}
  }
- function drawStage({opening=false,privateView=false,delta,cinema,playing,actors,hidden=[],moments,focus,jump,rate=1}){
+ function drawStage({opening=false,privateView=false,delta,cinema,playing,actors,hidden=[],moments,focus,jump,rate=1,whimsy='solo',whimsySeed=0}){
    const instant=rate>=10,pace=min(6,max(1,rate))
    const walkDelta=delta*pace
    if(playing)walkTime+=walkDelta
@@ -628,6 +707,7 @@ export function initTower(surface,c){
    c.save();c.translate(ox,oy);c.scale(k,k)
    box(22,0,1156,760,'#23171a')
    for(let i=0;i<4;i++)scenery(i,...rooms[i])
+   starParade(whimsy,whimsySeed,rate)
    for(const y of [370,388]){
      box(24,y,1152,4,'#995127');box(24,y,1152,1,'#e9bd78')
    }
@@ -728,17 +808,34 @@ export function initTower(surface,c){
      render.push({e:p.e,x:p.x,y:p.y,s:gnomeSize,moving:true,dir:p.dir})
    }
    for(const p of render.sort((a,b)=>a.y-b.y)){
-     smith(p.e,p.x,p.y,p.s,p.moving,p.e.agent===focus&&focus>=0,p.dir)
+     const idle=!p.e.pending&&(p.e.waiting||p.e.age>3.2)
+     const beat=idleBeat(p.e.agent,whimsy,!p.moving&&idle&&!p.e.waking,rate,whimsySeed,roomFor(p.e))
+     let x=p.x,y=p.y,angle=0,stretch=1
+     const intensity=beat?.intensity||1
+     if(beat?.kind==='hop')y-=sin(PI*beat.progress)*8*intensity
+     if(beat?.kind==='peek')angle=sin(PI*beat.progress*2)*.1*intensity
+     if(beat?.kind==='sneeze')angle=sin(PI*beat.progress*5)*.04*intensity
+     if(beat?.kind==='flutter')angle=sin(PI*beat.progress*2)*.045*intensity
+     if(beat?.kind==='stretch'){stretch=1+sin(PI*beat.progress)*.075*intensity;y-=sin(PI*beat.progress)*5*intensity}
+     if(beat?.kind==='telescope')angle=sin(PI*beat.progress*2)*.065
+     if(beat?.kind==='feather')angle=sin(PI*beat.progress*2)*.08
+     if(beat?.kind==='cog')y+=sin(PI*beat.progress)*5
+     if(beat?.kind==='bubble')y-=sin(PI*beat.progress)*4
+     p.captionY=y
+     c.save();c.translate(p.x,p.y);c.rotate(angle);c.scale(1,stretch);c.translate(-p.x,-p.y)
+     smith(p.e,x,y,p.s,p.moving,p.e.agent===focus&&focus>=0,p.dir)
+     c.restore()
+     idleDecoration(beat,x,y,p.s)
      if(p.e.agent>=0){
        const number=String(p.e.agent+1).padStart(2,'0')
-       const x=p.x-29,y=p.y-20
+       const x=p.x-29,y=(p.captionY??p.y)-20
        c.save();c.textAlign='center';c.textBaseline='middle'
        dot(x,y,12,'#1b1211',11);dot(x,y,10,lensColor(p.e.agent),9)
        c.fillStyle='#17101a';c.font='bold 12px system-ui';c.fillText(number,x,y,17)
        c.restore()
      }
    }
-   for(const p of render)if(!p.moving)caption(p,render,privateView)
+   for(const p of render)if(!p.moving)caption({...p,y:p.captionY??p.y},render,privateView)
    startEffects(moments,render)
    courierScene(render)
    for(const {x,y,w,label} of roomHits){
