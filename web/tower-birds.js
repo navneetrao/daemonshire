@@ -238,26 +238,32 @@ export function createTowerBird(T,phoenix=false){
  const wings=[part('starboard'),part('port')]
  const streamers=phoenix?[-1,0,1].map(i=>part('plume'+i)):[]
  const {sin,cos,abs,max,min}=Math
- function pose(t,flight=0){
+ function pose(t,flight=0,{effort=1,brake=0}={}){
   const u=max(0,min(1,flight)),f=u*u*(3-2*u),rest=1-f
-  const phase=t*(phoenix?12.8:17.3),beat=sin(phase)
-  const pitch=f*(1.004-.048*beat)+rest*.017*sin(t*2.27)
-  chest.position.y=.22+.115*f-.017*f*beat+.0028*rest*sin(2.27*t)
+  const phase=t*(phoenix?12.8:17.3),cycle=((phase/(2*Math.PI))%1+1)%1
+  // A quick, broad downstroke and a slower recovery replace the propeller beat.
+  const beat=phoenix?sin(phase):cycle<.42?cos(Math.PI*cycle/.42):-cos(Math.PI*(cycle-.42)/.58)
+  const power=phoenix?1:max(0,min(1,effort)),landing=phoenix?0:max(0,min(1,brake))
+  const pitch=f*(1.004-(phoenix?.048:.024)*power*beat-.22*landing)+rest*.017*sin(t*2.27)
+  chest.position.y=.22+.115*f-(phoenix?.017:.006)*f*power*beat+.0028*rest*sin(2.27*t)
   chest.rotation.x=pitch
-  feet.position.set(0,.108*sin(1.42*f)+.113*f*f,-.218*sin(f*(1.004-.048*beat)))
-  feet.rotation.x=1.42*f
+  const tuck=f*(1-.88*landing)
+  feet.position.set(0,.108*sin(1.42*tuck)+.113*tuck*tuck,-.218*sin(tuck*(1.004-(phoenix?.048:.024)*power*beat)))
+  feet.rotation.x=1.42*tuck
   head.rotation.set(-pitch+.065*f+rest*(-.105+.045*sin(2.18*t)),
-   (.113+.344*rest)*Math.tanh(2.56*sin(.971*t)+.67*sin(2.31*t)),rest*.096*sin(1.22*t))
+   (phoenix?.113+.344*rest:.04+.417*rest)*Math.tanh(2.56*sin(.971*t)+.67*sin(2.31*t)),rest*.096*sin(1.22*t))
   const blink=abs(((t%4.37+4.37)%4.37)-1.93)
   eyes.scale.y=(.044+.956*min(1,(blink/.085)**2))*(phoenix?.787:1)
-  const flex=.5+.5*cos(phase-.24)
+  const flex=.5+.5*power*cos(phase-(phoenix?.24:.5))
   for(let i=0;i<2;i++){
    const p=wings[i],s=i===0?-1:1
-   p.rotation.set(-pitch+f*.145*cos(phase),s*f*(.037-.073*beat),s*f*(.118+.809*beat),'XYZ')
+   p.rotation.set(-pitch+f*(.145*power*cos(phase)+.24*landing),
+    s*f*(.037-.073*power*beat+.12*landing),s*f*(.118+(.07+.739*power)*beat),'XYZ')
    const weights=p.children[0].morphTargetInfluences
    weights[0]=f*flex;weights[1]=f*(1-flex)
   }
-  tail.rotation.set(-pitch+.113*f*cos(phase-.68)+.021*rest*sin(2.43*t),.039*sin(1.89*t),0)
+  tail.rotation.set(-pitch+.113*f*power*cos(phase-.68)+.24*f*landing+.021*rest*sin(2.43*t),.039*sin(1.89*t),0)
+  tail.scale.x=1+.36*f*landing
   for(let i=0;i<streamers.length;i++){
    const angle=3.47*t-1.47*i
    streamers[i].rotation.set(.056+.094*sin(angle),.119*sin(angle*.77),.17*cos(angle))

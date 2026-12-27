@@ -49,15 +49,28 @@
 <div id="workDetails"></div>
 <div class="row"><small id="recentTitle">Recent activity</small><i></i><button id="hideDetails" aria-pressed="false">Hide names &amp; text</button></div>
 </div><div id="feed"></div></section></aside>
-<footer><div class="bar"><button id="restart" title="Restart">↺</button><button class="primary" id="play" aria-label="Pause">Ⅱ</button><div class="time"><b id="clock"></b><span id="end"></span></div>
-<span id="liveNote" role="status" hidden></span><button id="replayWrites" hidden>Replay file activity</button><button id="stop" hidden>Stop live</button><div class="track"><canvas id="ticks"></canvas><input id="seek" type="range" min="0" max="10000" value="0" aria-label="Replay position"></div>
+<footer><div class="bar"><span class="sessionLabel">Session playback</span><button id="restart" title="Restart">↺</button><button class="primary" id="play" aria-label="Pause">Ⅱ</button><div class="time"><b id="clock"></b><span id="end"></span></div>
+<span id="liveNote" role="status" hidden></span><button id="replayWrites" hidden>Replay file activity</button><div class="track"><canvas id="ticks"></canvas><input id="seek" type="range" min="0" max="10000" value="0" aria-label="Replay position"></div>
 <select id="speed" aria-label="Replay speed"><option>0.5×</option><option selected>1×</option><option>2×</option><option>5×</option><option>10×</option><option>50×</option><option id="smartOption" value="fit">Smart tour</option></select>
 <div id="zoomTools" role="group" aria-label="Tower zoom">
 <button id="zoomOut" title="Zoom out" aria-label="Zoom out">−</button>
 <button id="fitTower" title="Fit view and center" aria-label="Fit view and center">100%</button>
 <button id="zoomIn" title="Zoom in" aria-label="Zoom in">+</button>
 </div>
-<button id="fillStage" title="Fill window · F" aria-label="Fill window" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.7" fill="none" aria-hidden="true"><path d="M2 7V2H7M13 2H18V7M18 13V18H13M7 18H2V13"/></svg></button></div>
+<button id="fillStage" title="Fill window · F" aria-label="Fill window" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.7" fill="none" aria-hidden="true"><path d="M2 7V2H7M13 2H18V7M18 13V18H13M7 18H2V13"/></svg></button>
+<div class="musicPlayer" role="group" aria-label="Background music">
+<span class="musicLabel">Music</span><button id="musicPlay" aria-label="Play music" aria-pressed="false">▶ Play</button>
+<select id="musicTrack" aria-label="Music tune">
+<option value="music/embers.mp3">Embers</option>
+<option value="music/after-hours.mp3">After Hours</option>
+<option value="music/daybreak.mp3">Daybreak</option>
+<option value="music/copper-kettle.mp3">Copper Kettle</option>
+<option value="music/lanterns.mp3">Lanterns</option>
+</select>
+<label class="musicVolume" for="musicVolume">Volume<input id="musicVolume" type="range" min="0" max="100" value="30" aria-valuetext="30 percent"></label>
+<span id="musicStatus" role="status" hidden></span>
+</div>
+</div>
 <div class="legend"><span id="context">Synthetic activity</span><i></i><span>SPACE TO PAUSE</span></div></footer>
 <dialog id="loader" aria-labelledby="loadTitle">
 <div class="row dialogTitle"><div><small>DAEMONSHIRE</small><h2 id="loadTitle">Replay history</h2></div>

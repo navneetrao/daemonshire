@@ -172,6 +172,28 @@ body:not(.cutaway) #replayInfo{display:none}
  .cutaway .bar>button{padding:5px}
 }
 
+/* Session transport and music share the same brass-edged footer panel. */
+.musicPlayer{display:flex;align-items:center;flex:0 0 auto;gap:9px;margin-left:4px;padding-left:13px;border-left:1px solid #795331}
+.sessionLabel,.musicLabel{color:#ffcd83;font:11px ui-monospace,monospace;letter-spacing:.5px;white-space:nowrap}
+#musicPlay{min-width:70px;padding:7px 10px;font-size:12px}
+.steam #musicTrack{width:156px;max-width:none;min-width:0;padding:7px 10px;font-size:12px}
+.musicVolume{display:flex;align-items:center;gap:8px;margin:0;padding:0;border:0;color:#e3ceb6;font-size:12px}
+.musicVolume:hover{background:none}
+#musicVolume{width:76px;margin:0;accent-color:#ffcd83;cursor:pointer}
+#musicStatus{max-width:190px;color:#ffcca1;font-size:12px}
+@media(max-width:1100px){
+ footer .bar{flex-wrap:wrap}
+ .musicPlayer{flex:1 0 100%;margin:2px 0 0;padding:8px 0 0;border-left:0;border-top:1px solid #795331}
+ .musicLabel{margin-right:auto}
+}
+@media(max-width:520px){
+ .musicPlayer{gap:8px;flex-wrap:wrap}
+ .sessionLabel,.musicLabel{flex-basis:100%;padding:2px 3px 0}
+ .steam #musicTrack{flex:1}
+ .musicVolume{margin-left:auto}
+ #musicVolume{width:66px}
+}
+
 /* Compact and detailed timelines share the same marks and reading order. */
 :is(#feed,#rows) .event{
   --ink:#c0c9dc;position:relative;width:100%;display:grid;grid-template-columns:28px minmax(0,1fr) max-content;

@@ -36,6 +36,8 @@ In **History**, choose **Edit paths** above the provider buttons. Enter a sessio
 
 Click a gnome to inspect its session. Open **Journal** to follow one worker as the build progresses.
 
+Use the music controls in the footer to play or stop a tune, change its volume, or choose **Embers**, **After Hours**, **Daybreak**, **Copper Kettle**, or **Lanterns**. The selected tune loops independently of session playback. Music starts off and works offline.
+
 ## Privacy
 
 Daemonshire reads local logs and never executes recorded commands. Names and message excerpts are enabled by default. Use **Hide names & text** before sharing your screen. If only file timestamps are available, Daemonshire labels estimated file groups separately from recorded agents.

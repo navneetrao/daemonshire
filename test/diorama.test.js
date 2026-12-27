@@ -160,11 +160,14 @@ test('focus uses wall time while paused and respects reduced motion',t=>{
   assert.equal(scene.focusedRoom,2)
   const first=layout().scale
   layout()
+  const middle=layout().scale
+  for(let i=0;i<8;i++)layout()
   const final=layout().scale
   assert.ok(first>before)
   assert.equal(first===final,reduced)
+  assert.ok(reduced||middle<final,'room focus continues beyond the first 300 ms')
   scene.open(-1)
-  layout();layout()
+  for(let i=0;i<10;i++)layout()
   assert.ok(Math.abs(layout().scale-before)<1e-8)
  }
 })

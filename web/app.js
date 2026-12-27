@@ -1,7 +1,9 @@
 import {replayTour,fileGroupPeak,planTower,honors,towerStory,towerFrame,initTower,assignLenses,createShift} from './tower.js'
 import {logPanel} from './activity.js'
+import {initMusicPlayer} from './music.js'
 import {groupWorkspaceFiles,replayWarning,replayBudget,ReplayLimit,production,indexDays,dateKey,summarize,timeline,readEvents,monthRange,recentDays,dateRange} from './parse.js'
 const $=s=>document.getElementById(s),dialog=document.querySelector('dialog')
+initMusicPlayer()
 const reducedMotion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
 let live=null,expanded=false,savedReplay=null
 let events=[],now=0,duration=0,playing=true,lastIndex=-1,demo=true,whimsySeed=Math.random()
@@ -362,7 +364,7 @@ $('historyMode').onclick=()=>{
   }else return openLoader(false)
 }
 document.onkeydown=e=>{
-  if(e.code==='Space'&&!dialog.open&&!$('report').open&&!$('history').open&&!['SELECT','BUTTON'].includes(e.target.tagName)){e.preventDefault();toggle()}
+  if(e.code==='Space'&&!dialog.open&&!$('report').open&&!$('history').open&&!['SELECT','BUTTON','INPUT','TEXTAREA'].includes(e.target.tagName)){e.preventDefault();toggle()}
 }
 let wasPlaying
 $('open').onclick=()=>openLoader(!!live)
@@ -965,20 +967,12 @@ function disconnect(){
   clearTimeout(watch.timer);watch.controller.abort()
   if(watch.id)post('stop',undefined,{'X-Watch':watch.id}).catch(()=>{})
   document.body.classList.toggle('watching',false)
-  $('replayWrites').hidden=$('stop').hidden=$('liveNote').hidden=true
+  $('replayWrites').hidden=$('liveNote').hidden=true
   $('viewAll').disabled=$('reportBtn').disabled=false
 }
 $('replayWrites').onclick=()=>{
   const writes=events.filter(e=>e.src==='Work Mode')
   if(writes.length)load(writes,false,' · Work Mode activity')
-}
-$('stop').onclick=()=>{
-  disconnect()
-  if(events.length){
-    const copy=events.slice()
-    load(copy,false,' · stopped live feed')
-    play(false);moveTo(events.at(-1).at)
-  }else{example()}
 }
 function rememberHistory(){
   if(!live&&!demo)savedReplay={records:events,at:now,pin:pinned,playing:dialog.open?wasPlaying:playing,speed:$('speed').selectedIndex}
@@ -995,7 +989,7 @@ function startLive(){
   document.body.classList.toggle('watching',true)
   $('badge').textContent='LIVE';$('day').hidden=true
   $('viewAll').disabled=$('reportBtn').disabled=true
-  $('stop').hidden=$('liveNote').hidden=false
+  $('liveNote').hidden=false
   showDispatches(0,0);contextText='Local live feed'
   labelScene();dialog.close();play(true)
   return pollLive(live)

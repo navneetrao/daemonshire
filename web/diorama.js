@@ -1,4 +1,5 @@
 import {drawInterior} from './interiors.js'
+export const roomTransitionSeconds=.95
 // Orthographic cutaway. The room paintings meet their floor planes at y=215.
 // World units match the original room layout. Down is +y, toward us is +z.
 export function towerCamera(yaw,pitch){
@@ -320,7 +321,7 @@ export function createCutaway(c,rooms,art,selector){
   frame={scale:min(w/(x1-x0),h/(y1-y0)),x:(x0+x1)/2,y:(y0+y1)/2}
   // Camera travel follows wall time even while replay is paused.
   if(transition){
-   const from=transition.from,u=transition.progress=min(1,transition.progress+delta/.29)
+   const from=transition.from,u=transition.progress=min(1,transition.progress+delta/roomTransitionSeconds)
    const f=u*u*(3-2*u)
    for(const key of ['scale','x','y'])frame[key]=from[key]+f*(frame[key]-from[key])
    if(u===1)transition=null

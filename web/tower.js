@@ -1,4 +1,4 @@
-import {createCutaway} from './diorama.js'
+import {createCutaway,roomTransitionSeconds} from './diorama.js'
 // Each station has a door in its own room. Scene units stay independent of pixel density.
 export const roomNames=['Observatory','Skyport','Forge','Alchemy Lab']
 export function roomFor(e){
@@ -889,7 +889,7 @@ export function initTower(surface,c,selector,loadRenderer=typeof WebGL2Rendering
    }
    if(travel){
      travel.time+=delta
-     const u=min(1,travel.time/.48),ease=u*u*(3-2*u)
+     const u=min(1,travel.time/roomTransitionSeconds),ease=u*u*(3-2*u)
      travel.fraction=travel.enter?ease:1-ease
      if(u===1)travel=null
    }

@@ -56,7 +56,8 @@ const assets=Object.fromEntries(['tower.js','interiors.js','diorama.js','stars.p
 for(const name of ['three.module.min.js','rooms.js','tower-shell.js','tower-foundation.js','tower-camera.js','tower-routes.js','tower-birds.js','tower-effects.js','observatory-dome.js','observatory.js','skyport.js','alchemy.js','room-night.jpg','room-sunset.jpg','room-wood.jpg',
  'forge.js','forge-kit.js','forge-hall.js','forge-hearth.js','forge-stations.js','gnome-faces.js','gnome-head.js','forge-workers.js',
  'gnome-faces.jpg','gnome-fabric.jpg','forge-floor.jpg','forge-stone.jpg','forge-metal.jpg','forge-vista.jpg'])assets['/'+name]=name
-Object.assign(assets,{'/activity.js':'activity.js','/':'index.html','/app.js':'app.js','/parse.js':'parse.js','/style.css':'style.css'})
+for(const name of ['embers','after-hours','daybreak','copper-kettle','lanterns'])assets['/music/'+name+'.mp3']='music/'+name+'.mp3'
+Object.assign(assets,{'/music.js':'music.js','/activity.js':'activity.js','/':'index.html','/app.js':'app.js','/parse.js':'parse.js','/style.css':'style.css'})
 return async(req,res)=>{
   const end=(n,obj)=>{res.writeHead(n,{'Content-Type':'application/json'});res.end(JSON.stringify(obj))}
   const host='127.0.0.1:'+port
@@ -68,7 +69,21 @@ return async(req,res)=>{
     const path=req.url
     if(req.method==='GET'&&Object.hasOwn(assets,path)){
       const file=assets[path],data=await readFile(new URL('./web/'+file,import.meta.url))
-      res.writeHead(200,{'Content-Type':{png:'image/png',jpg:'image/jpeg',html:'text/html',js:'text/javascript',css:'text/css',json:'application/json'}[file.split('.').pop()]})
+      const headers={'Content-Type':{png:'image/png',jpg:'image/jpeg',html:'text/html',js:'text/javascript',css:'text/css',json:'application/json',mp3:'audio/mpeg'}[file.split('.').pop()]}
+      if(file.endsWith('.mp3')){
+        headers['Accept-Ranges']='bytes'
+        if(req.headers.range){
+          const match=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range)
+          const start=match?.[1]?Number(match[1]):Math.max(0,data.length-Number(match?.[2]))
+          const end=match?.[1]&&match[2]?Math.min(Number(match[2]),data.length-1):data.length-1
+          if(!match||(!match[1]&&!match[2])||!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||start>end||start>=data.length){
+            res.writeHead(416,{...headers,'Content-Range':'bytes */'+data.length});return res.end()
+          }
+          res.writeHead(206,{...headers,'Content-Range':`bytes ${start}-${end}/${data.length}`,'Content-Length':end-start+1})
+          return res.end(data.subarray(start,end+1))
+        }
+      }
+      res.writeHead(200,{...headers,'Content-Length':data.length})
       return res.end(data)
     }
     if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['x-replay']!=='1')return end(403,{})
