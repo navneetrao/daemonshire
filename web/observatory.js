@@ -299,8 +299,14 @@ export function buildObservatory(kit) {
     o.rotation.x=PI/2
     return o
   }
+  // The narrow drawtube slides out of a flared collar only after the
+  // telescope clears the observer's hat. Leave room beside it for the nose.
+  const ocularLength=2.275
+  const eyecup=tubeSection(tube,black,-ocularLength,-ocularLength+.085,.043,.046)
+  const retracted=eyecup.position.z
+  eyecup.userData.dynamic=true
   for(const [a,b,r,d,m] of [
-    [-2.275,-2.148,.11,.112,black],[-2.15,-1.92,.09,.118,brass],[-1.937,-1.69,.167,.175,enamel],
+    [-ocularLength+.007,-2.148,.054,.112,black],[-2.15,-1.92,.09,.118,brass],[-1.937,-1.69,.167,.175,enamel],
     [-1.73,-.97,.231,.264,brass],[-1.06,.364,.32,.365,enamel],[.338,1.62,.393,.439,brass],
     [1.603,2.571,.477,.502,enamel],[2.552,2.929,.512,.633,brass],[2.908,3.176,.635,.635,iron],
   ])tubeSection(tube,m,a,b,r,d)
@@ -341,9 +347,13 @@ export function buildObservatory(kit) {
   for(const z of [-.54,.206])line(finder,brass,[0,-.233,z],[0,0,z],.038)
   dynamic(mount,tube,0,pivot,0)
   tube.rotation.x=-inclination
-  const opticalDistance=2.275*cos(inclination)+.414
+  // Work in the observer's frame, with the origin between the boots.
+  const sight=vec(0,sin(inclination),cos(inclination))
+  const ocular=vec(-.078,pivot-deck-ocularLength*sight.y,.414)
+  const opticalDistance=ocularLength*sight.z+ocular.z
+  const eyeOffset=vec(),inverseTorso=new T.Quaternion()
   const seats=[
-    [cx-opticalDistance*sin(bearing)+.078*cos(bearing),deck,cz-opticalDistance*cos(bearing)-.078*sin(bearing),bearing],
+    [cx-opticalDistance*sin(bearing)-ocular.x*cos(bearing),deck,cz-opticalDistance*cos(bearing)+ocular.x*sin(bearing),bearing],
     [-4.93,0,1.01,.274],
     [3.624,0,.178,1.244],
     [1.07,0,-5.353,1.203],
@@ -839,13 +849,27 @@ export function buildObservatory(kit) {
   const focusAngle=t=>.96*sin(t*1.43)-.19
   const crankAngle=t=>t*2.12
   const dialAngle=t=>.545*sin(t*1.3)
-  function pose(i,t,{right,left,head,torso,tool}){
+  function rest(i,t,{root,head,torso}){
+    if(i!==0)return
+    // Lean back as the eyecup withdraws, blending into the ordinary
+    // walking pose over the first half metre away from the instrument.
+    const [x,,z]=seats[0]
+    const near=Math.max(0,1-2*Math.hypot(root.position.x-x,root.position.z-z))
+    torso.rotation.x-=.19*near
+    head.rotation.x-=.21*near
+  }
+  function pose(i,t,{right,left,head,rightEye,torso,tool}){
     torso.rotation.set(.231,0,0)
     head.rotation.set(.122,.058*sin(t*1.35),0)
     if(i===0){
       // Align one eye with the ocular while adjusting the fine focus.
       torso.rotation.x=.135
       head.rotation.set(-inclination-.135,0,.026*sin(t))
+      // Keep the eye steady as the chest breathes and the head rolls.
+      // The brim projects .15 m beyond the eye in the unscaled sculpt.
+      eyeOffset.copy(rightEye).multiply(head.scale).applyQuaternion(head.quaternion)
+      head.position.copy(ocular).addScaledVector(sight,-(.15*head.scale.z+.014))
+        .sub(torso.position).applyQuaternion(inverseTorso.copy(torso.quaternion).invert()).sub(eyeOffset)
       const a=focusAngle(t)
       right.position.set(-.211+.117*cos(a),1.284+.117*sin(a),.519)
       left.position.set(.213,1.341,.521)
@@ -878,6 +902,8 @@ export function buildObservatory(kit) {
   function update(t,active,snap=false){
     const elevation=observe(t,!!active[0],snap)
     tube.rotation.x=-.162-elevation*(inclination-.162)
+    const travel=Math.max(0,(elevation-.92)/.08)
+    eyecup.position.z=retracted-.05*travel*travel*(3-2*travel)
     focus.rotation.z=active[0]?focusAngle(t):0
     drive.rotation.z=active[2]?crankAngle(t):.469
     alidade.rotation.z=active[3]?dialAngle(t):-.328
@@ -886,6 +912,6 @@ export function buildObservatory(kit) {
     glints.position.set(.185*sin(.463*t),.122*sin(.352*t),.135*cos(.402*t))
     flame.emissiveIntensity=4.53+.38*sin(7*t)+.26*cos(14.3*t)
   }
-  return {turnScale:.74,seats,routes,perches,pose,equip,update,target:[-.097,3.54,-.126],minHalfFov:.294,azimuth:-.122,elevation:.322,
+  return {turnScale:.74,seats,routes,perches,pose,rest,equip,update,target:[-.097,3.54,-.126],minHalfFov:.294,azimuth:-.122,elevation:.322,
     distance:22.46,exposure:1.038}
 }

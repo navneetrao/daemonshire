@@ -60,6 +60,74 @@ test('Observatory shutters give the telescope clearance and reverse, pause and s
  assert.deepEqual(angles(),[0,0,0])
 })
 
+test('the Observatory eyepiece clears the hat and nose, then lines up with the scaled eye',t=>{
+ const {room,scene}=buildScene(t,buildObservatory)
+ const tube=scene.getObjectByName('Observatory telescope')
+ let rig
+ const worker=createRoomWorker(T,0,{...room,equip:(_,bones)=>{rig=bones}})
+ const [x,y,z,yaw]=room.seats[0]
+ worker.root.position.set(x,y,z)
+ worker.root.rotation.y=yaw
+ scene.add(worker.root)
+ const ray=new T.Raycaster()
+ for(const [time,identity] of [[0,0],[1.85,1],[2.28,2],[2.4,2],[2.6,0],[3.1,1],[4,2],[4.08,2],[4.63,0]]){
+  const waiting=time>4
+  worker.update(time,{identity,waiting})
+  room.update(time,[!waiting])
+  scene.updateMatrixWorld(true)
+  const axis=tube.getWorldDirection(new T.Vector3())
+  const head=[]
+  rig.head.traverseVisible(o=>{if(o.isMesh)head.push(o)})
+  // Cast towards the glass and towards the face from opposite ends of
+  // the same metre. Overlap would make the two hit distances sum to < 1.
+  for(const [u,v] of [[0,0],[0,.04],[.03,-.03],[.08,-.065]]){
+   const start=tube.localToWorld(new T.Vector3(u,v,-3))
+   ray.set(start,axis)
+   const [glass]=ray.intersectObject(tube,true)
+   ray.set(start.add(axis),axis.clone().negate())
+   const [skin]=ray.intersectObjects(head,false)
+   assert.ok(glass&&(!skin||glass.distance+skin.distance>1),`eyecup clearance at ${time}s`)
+  }
+  if(time>=2.6&&!waiting){
+   const eye=rig.head.localToWorld(rig.rightEye.clone())
+   ray.set(eye,rig.head.getWorldDirection(new T.Vector3()))
+   const [hit]=ray.intersectObject(tube,true)
+   assert.ok(hit&&hit.distance>.04&&hit.distance<.09,'eye relief')
+   const center=tube.worldToLocal(hit.point)
+   assert.ok(Math.hypot(center.x,center.y)<.005,'gaze through the center of the eyepiece')
+  }
+ }
+})
+
+test('the Skyport spyglass follows the right eye without touching the face',t=>{
+ const {room}=buildScene(t,buildSkyport)
+ let rig
+ const worker=createRoomWorker(T,1,{...room,equip(i,bones){
+  rig=bones
+  room.equip(i,bones)
+ }})
+ for(const [identity,time] of [[0,0],[1,2],[2,6]]){
+  worker.update(time,{identity})
+  worker.root.updateMatrixWorld(true)
+  const eye=rig.head.localToWorld(rig.rightEye.clone())
+  const ray=new T.Raycaster(eye,rig.head.getWorldDirection(new T.Vector3()))
+  const [rim]=ray.intersectObject(rig.tool,true)
+  assert.ok(rim&&rim.distance>.05&&rim.distance<.09,'eye relief')
+  const center=rig.tool.worldToLocal(rim.point)
+  assert.ok(Math.hypot(center.x,center.y)<.001,'gaze through the spyglass axis')
+  const inverse=rig.tool.matrixWorld.clone().invert(),point=new T.Vector3()
+  rig.head.traverseVisible(mesh=>{
+   if(!mesh.isMesh)return
+   const local=new T.Matrix4().multiplyMatrices(inverse,mesh.matrixWorld)
+   const positions=mesh.geometry.attributes.position
+   for(let i=0;i<positions.count;i++){
+    point.fromBufferAttribute(positions,i).applyMatrix4(local)
+    if(Math.hypot(point.x,point.y)<.06)assert.ok(point.z<center.z,'face behind the rim')
+   }
+  })
+ }
+})
+
 for(const build of [buildObservatory,buildSkyport,buildAlchemy]){
  test(build.name+' animates all five benches and lets workers rest and walk',t=>{
    const {room,scene}=buildScene(t,build)

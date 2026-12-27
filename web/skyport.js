@@ -678,7 +678,7 @@ export function buildSkyport(kit){
   for(const side of [-1,1])shadow(.226*side,.002,.042,.763,.904,root)
   const held=new T.Group()
   if(i===1){
-   for(const [m,z,r,length] of [[iron,.054,.075,.108],[brass,.19,.058,.257],[oak,.346,.067,.204],
+   for(const [m,z,r,length] of [[iron,.054,.06,.108],[brass,.19,.058,.257],[oak,.346,.067,.204],
     [gold,.493,.079,.202],[brass,.691,.092,.237],[iron,.811,.109,.053],[glass,.842,.093,.015]])
     disc(held,m,0,0,z,r,length)
    for(const z of [.117,.244,.421,.571,.798])disc(held,gold,0,0,z,z>.5?.108:.082,.029)
@@ -695,7 +695,7 @@ export function buildSkyport(kit){
   batch(held);tool.add(held)
  }
  const toward=vec(),tip=vec()
- function pose(i,t,{left,right,torso,head,tool}){
+ function pose(i,t,{left,right,torso,head,rightEye,tool}){
   const s=sin(t*2.17)
   if(i===0){
    const a=arm(t)
@@ -712,7 +712,9 @@ export function buildSkyport(kit){
    torso.rotation.set(.02,.144*sin(.758*t),0)
    head.rotation.set(-.231+.057*sin(.82*t),.15*sin(.758*t),.025)
    tool.quaternion.copy(torso.quaternion).multiply(head.quaternion)
-   tool.position.set(-.113,.043,.319).applyQuaternion(head.quaternion).add(head.position)
+   tool.position.copy(rightEye).multiply(head.scale)
+   tool.position.z+=.072 // Leave room for the brow and nose behind the eyecup.
+   tool.position.applyQuaternion(head.quaternion).add(head.position)
     .applyQuaternion(torso.quaternion).add(torso.position)
    right.position.set(-.061,-.029,.132).applyQuaternion(tool.quaternion).add(tool.position)
    left.position.set(.107,-.144,.338).applyQuaternion(tool.quaternion).add(tool.position)

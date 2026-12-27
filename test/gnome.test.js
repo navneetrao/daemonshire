@@ -45,6 +45,29 @@ test('all five gnomes have valid geometry and fit the walkway without their benc
  }
 })
 
+test('all three portraits fit the shoulders and the projected standing height',()=>{
+ let rig
+ const worker=createRoomWorker(T,0,{
+  equip(_,bones){rig=bones},
+  pose(_,t,{root,torso,head}){
+   root.rotation.y=0
+   torso.rotation.set(0,0,0)
+   head.rotation.set(0,0,0)
+  }
+ })
+ for(const identity of [0,1,2]){
+  const visible=pose(worker,.2,{identity})
+  const body=new T.Box3(),chest=new T.Box3()
+  for(const m of visible)body.expandByObject(m,true)
+  // Measure just the dressed torso, without the arms or the head joint.
+  for(const m of rig.torso.children)if(m.isMesh)chest.expandByObject(m,true)
+  const portrait=new T.Box3().setFromObject(rig.head.getObjectByName('Gnome portrait'),true)
+  const ratio=(portrait.max.x-portrait.min.x)/(chest.max.x-chest.min.x)
+  assert.ok(ratio>.5&&ratio<.69,'ear-to-ear span relative to the shoulders')
+  assert.ok(Math.abs(worker.height-body.max.y)<.06,'selection extends to the cap')
+ }
+})
+
 test('the smith swings, stows the equipment while walking and resumes the same grip',()=>{
  let rig
  const worker=createRoomWorker(T,0,{equip:(_,r)=>{rig=r}})

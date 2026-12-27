@@ -237,7 +237,7 @@ export function createRoomRenderer(lensColor=()=>undefined){
        const {x,y,z}=worker.root.position
        if(y<-.85)continue
        const [left,bottom,depth]=project(x,y,z,width,height)
-       const [right,top]=project(x,y+2.15,z,width,height)
+       const [right,top]=project(x,y+worker.height,z,width,height)
        points.push({slot:i,moving,x:(left+right)/2,y:bottom,s:bottom-top,e,depth})
      }
      effects.update(t,occupants,(slot,e,x,y,z)=>{
@@ -300,7 +300,7 @@ export function createRoomRenderer(lensColor=()=>undefined){
        worker.root.rotation.y=direction*PI/2
        worker.update(t,{moving:true,stridePhase:x*direction*5.68,...outfit(e)})
        const [u,v]=layout.project(x,y,z)
-       const [,head]=layout.project(x,y+2.15*.81,z)
+       const [,head]=layout.project(x,y+worker.height*worker.root.scale.y,z)
        points.push({inside:-1,moving:true,e,x:u,y:v,s:v-head})
      }
    }

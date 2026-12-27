@@ -13,6 +13,10 @@ export function createRoomWorker(T, slot, room = {}) {
     return g
   }
   const torso = joint(), head = joint(torso), tool = joint(), hammer = joint()
+  const hipHeight=.823, neckHeight=.707, capHeight=.69
+  // Scale the skull and all its fittings as one unit at the neck. The
+  // cheekbones span about two fifths of the dressed shoulder width.
+  head.scale.setScalar(.69)
   // Teal and copper keep the same provider colours as the paintings.
   // Felt, thread, complexion and smoked glass.
   const outfits = [
@@ -370,17 +374,19 @@ export function createRoomWorker(T, slot, room = {}) {
   // The apron is cut in three layers. The dark wrap shows through the
   // splits in the chestnut front and back skirts when the worker strides.
   const apron = joint()
-  loft(apron, 0x65402b, [[.432,.428,.271,.017],[.457,.431,.277,.017],
-    [.612,.383,.269,.025],[.738,.343,.249],[.867,.315,.227]], 24, .041)
-  loft(apron, edging, [[.436,.434,.278,.017],[.458,.435,.28,.017]], 24, .041)
+  // Keep a break between the hem and the boot cuffs so each leg reads
+  // separately even when viewed down from the tower camera.
+  loft(apron, 0x65402b, [[.517,.414,.271,.017],[.539,.418,.277,.017],
+    [.645,.383,.269,.025],[.738,.343,.249],[.867,.315,.227]], 24, .041)
+  loft(apron, edging, [[.521,.42,.278,.017],[.54,.422,.28,.017]], 24, .041)
   for (const front of [-1,1]) {
     // Let the hem drop forward in a shallow point. A thin, lighter
     // binding follows the cut edge rather than circling the legs.
     function flap(u,t) {
       const a = u*(.863-.077*t) + (front>0 ? .065 : -.046)
-      const drop = (.077*(1-Math.abs(u)**1.55)+.014*sin(4*a))*(1-t)
+      const drop = (.058*(1-Math.abs(u)**1.55)+.012*sin(4*a))*(1-t)
       const fold = (.011*cos(8*a+t)+.009*sin(5*a))*(1-.81*t)
-      return [front*sin(a)*(.449-.105*t+fold), .419+.424*t-drop,
+      return [front*sin(a)*(.436-.092*t+fold), .504+.339*t-drop,
         .02*(1-t)+front*cos(a)*(.307-.044*t+fold)]
     }
     function piece(color,lo,hi,bottom,top,cols,rows,offset=0,rounding=0) {
@@ -483,7 +489,7 @@ export function createRoomWorker(T, slot, room = {}) {
   }
   // Keep the hanging clock wheel against the apron when the gnome bends
   // over a bench. Its plane follows the curve of the leather underneath.
-  const wheel = v(.181,.579,.297)
+  const wheel = v(.181,.602,.297)
   const tilt = new T.Quaternion().setFromEuler(new T.Euler(-.104,.412,0,'YXZ'))
   const onWheel = (x,y,z=0) => v(x,y,z).applyQuaternion(tilt).add(wheel)
   box(apron, leather, [.178,.767,.251], [.081,.144,.056], .41)
@@ -501,6 +507,11 @@ export function createRoomWorker(T, slot, room = {}) {
   stud(apron,iron,onWheel(0,0,.022).toArray(),.014)
   loft(torso, hood, [[.424,.24,.18,-.056],[.455,.349,.199,-.057],[.491,.323,.206,-.046],
     [.52,.291,.186,-.041],[.572,.262,.181,-.037],[.615,.211,.177,-.009]], 20, .047)
+  // A standing collar closes the gap behind the jaw as the head turns.
+  loft(torso, leather, [[.526,.205,.164,.018],[.607,.174,.152,.027],
+    [.632,.166,.14,.033],[.646,.161,.135,.033]],20,.023)
+  loft(torso, edging, [[.627,.17,.145,.033],[.634,.172,.143,.033],
+    [.642,.165,.14,.033]],20)
 
   const animateFace=sculptGnome({T,head,joint,add,oval,bar,box,ring,hood,piping,faces:room.faces,
     lens,brass,steel,leather,dark,edging})
@@ -556,7 +567,10 @@ export function createRoomWorker(T, slot, room = {}) {
   root.userData.dynamic = true
   root.rotation.y = [Math.atan2(-.51,.77), PI/2, PI/2, PI, -PI/2][slot]
   const [right, left] = limbs.map(limb => limb.hand)
-  const rig = {left, right, torso, head, tool, root}
+  // Centre of the right cornea in the unscaled sculpt. The instruments
+  // refer to this point so their barrels stay full-size when the head changes.
+  const rightEye = v(-.121,.048,.220)
+  const rig = {left, right, torso, head, rightEye, tool, root}
   room.equip?.(slot, rig)
   function segment(bone, a, b) {
     bone.position.copy(a)
@@ -641,8 +655,8 @@ export function createRoomWorker(T, slot, room = {}) {
     const working = !waiting && !moving
     const stride = moving ? sin(stridePhase) : 0
     const breath = sin(t*2+slot)*.009
-    torso.position.set(.032*stride,.823+breath+.036*Math.abs(stride),0)
-    head.position.set(0,.707,.076)
+    torso.position.set(.032*stride,hipHeight+breath+.036*Math.abs(stride),0)
+    head.position.set(0,neckHeight,.076)
     apron.position.y = .023*Math.abs(stride)
     apron.rotation.y = .133*stride
     if (room.pose) {
@@ -657,6 +671,7 @@ export function createRoomWorker(T, slot, room = {}) {
         hand.rotation.set(0,0,0)
       }
       if (working) room.pose(slot,t,rig)
+      else room.rest?.(slot,t,rig)
     } else poseForge(t, working, waiting, moving, stride)
     // Counter the forward lean at the neck. Upward gazes through the
     // Observatory eyepiece and Skyport spyglass keep their exact angle.
@@ -674,5 +689,7 @@ export function createRoomWorker(T, slot, room = {}) {
     }
   }
   update(0)
-  return { root, update }
+  // Height used to project the selection target in both room and bridge
+  // views, from the boot sole to the top of the curled felt cap.
+  return { root, update, height:hipHeight+neckHeight+capHeight*head.scale.y }
 }
