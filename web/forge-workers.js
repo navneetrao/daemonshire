@@ -223,22 +223,6 @@ export function createRoomWorker(T, slot, room = {}) {
     g.computeVertexNormals()
     add(bone,color,g)
   }
-  // The long axis of each phalanx follows the bend around a tool. Widen
-  // the knuckles, pinch the seams and flatten the pads against the grip.
-  function glovedDigit(hand, side, color, sections) {
-    const points = sections.map(([x,y,z])=>v(side*x,y,z))
-    const rings = sections.map(([, , , thickness, breadth, wear],i)=>{
-      const axis = points[Math.min(i+1,points.length-1)].clone().sub(points[Math.max(i-1,0)]).normalize()
-      const across = v(axis.y,-axis.x,0).normalize()
-      return {origin:points[i], across, lateral:axis.cross(across), thickness,breadth,wear}
-    })
-    cut(hand,color,rings,8,({origin,across,lateral,thickness,breadth,wear},a)=>{
-      const rise = cos(a), span = sin(a)
-      const p = origin.clone().addScaledVector(across,thickness*rise*(1+.21*span*span))
-        .addScaledVector(lateral,breadth*span*(1+.17*rise*rise))
-      return [p.x,p.y,p.z,wear*(1-.55*span**6)]
-    })
-  }
   const limbs = [-1, 1].map(side => {
     const leg = joint(), upper = joint(), lower = joint(), hand = joint()
     const stagger = slot === 2 || slot === 1 || slot === 4 ? .175 : .075
@@ -335,40 +319,12 @@ export function createRoomWorker(T, slot, room = {}) {
     const snap = cuff([.254,.091,1],side*1.32)
     stud(lower,0xf4b453,snap,.011)
 
-    // The shaft runs along local Z. A flattened palm sits to one side
-    // of it, with four staggered finger joints and an opposing thumb.
-    cut(hand,leather,[[-.062,.019,.074,.053,.65],[-.047,.032,.095,.064,.88],
-      [-.034,.04,.103,.07,1.08],[-.027,.041,.104,.07,.65],
-      [-.021,.043,.105,.071,.95],[.009,.043,.104,.071,1.15],
-      [.046,.034,.094,.064,1],[.071,.03,.079,.049,.86],
-      [.081,.018,.047,.047,.64]],16,([y,rx,rz,x,w],a)=>{
-      const gather = .5+.5*cos(4*PI*cos(a))
-      return [side*x+rx*sin(a),y+.006*gather+.005*cos(a),rz*cos(a),w*(1.04-.16*gather)]
-    })
-    for (let n=0; n<4; n++) {
-      const z = [-.074,-.028,.022,.072][n], size = [.83,.97,1,.94][n]
-      const w = [.022,.024,.025,.024][n], skew = (n-1.5)*.004
-      glovedDigit(hand,side,n%2 ? 0x84482c : 0x8d5132,[
-        [.054,.018,z,.017,w*.83,.72],[.061,-.016,z,.026,w*1.04,1.13],
-        [.066,-.043,z,.024,w*.98,.79],[.048,-.064*size,z+skew,.028,w*1.02,1.21],
-        [.021,-.074*size,z+skew,.022,w*.94,.73],[-.015,-.074*size,z+skew,.025,w,1.03],
-        [-.043*size,-.059*size,z,.028,w*.98,1.22],[-.06*size,-.031,z,.022,w*.92,.67],
-        [-.064*size,-.005,z-skew,.024,w*.96,1.13],[-.054*size,.021*size,z-skew,.02,w*.88,.94],
-        [-.046*size,.032*size,z-skew,.01,w*.52,.64]
-      ])
-    }
-    glovedDigit(hand,side,0x9d5f39,[
-      [.082,.01,.047,.026,.035,.68],[.075,.04,.065,.038,.044,1],
-      [.058,.068,.073,.037,.042,1.12],[.026,.081,.072,.031,.035,.69],
-      [-.002,.081,.06,.032,.036,.95],[-.038,.07,.043,.034,.035,1.21],
-      [-.061,.054,.027,.027,.03,.77],[-.073,.033,.014,.029,.029,1.1],
-      [-.074,.019,.009,.017,.019,.68]
-    ])
-    for (const k of [-1,1]) {
-      stitch(hand,edging,[side*.102,.032,k*.035],[side*.111,.006,k*.044],.003)
-      stitch(hand,edging,[side*.111,.006,k*.044],[side*.109,-.021,k*.049],.003)
-    }
-    return { side, stagger, leg, upper, lower, hand, shoulder: v(), elbow: v(), bend: v(), axis: v() }
+    const fingers = new T.Mesh(sculptHand(T,side,0),matte)
+    fingers.castShadow=fingers.receiveShadow=true
+    fingers.name=side<0?'Right hand':'Left hand'
+    hand.add(fingers)
+    return {side,stagger,leg,upper,lower,hand,fingers,direction:v(0,0,1),
+      shoulder:v(),elbow:v(),bend:v(),axis:v(),wrist:v()}
   })
 
   // The apron is cut in three layers. The dark wrap shows through the
@@ -532,6 +488,7 @@ export function createRoomWorker(T, slot, room = {}) {
   function equipSmith() {
     if (slot === 0) {
       // The handle axis passes through the centre of the right glove.
+      hammer.name='Smith hammer'
       bar(hammer, edging, [0,0,-.145], [0,0,haft+.12], .034)
       bar(hammer, dark, [0,0,-.129], [0,0,.141], .04)
       for (const z of [-.134,.135,haft-.151]) bar(hammer, brass, [0,0,z], [0,0,z+.023], .044)
@@ -555,7 +512,7 @@ export function createRoomWorker(T, slot, room = {}) {
       bar(tool, brass, [0,.739,1.047], [0,.812,1.047], .036)
     } else if (slot === 3) {
       // A two-handled file rides across the gear already on the back bench.
-      bar(tool, edging, [-.279,1.105,.607], [.31,1.105,.71], .029)
+      bar(tool, edging, [-.337,1.105,.597], [.337,1.105,.715], .029)
       box(tool, steel, [.069,1.08,.672], [.292,.043,.08], -.173)
       for (let j = 0; j < 10; j++) box(tool, iron, [-.055+j*.027,1.102,.65+j*.0047], [.007,.005,.077], .17)
     } else if (slot === 4) {
@@ -570,7 +527,30 @@ export function createRoomWorker(T, slot, room = {}) {
   // Centre of the right cornea in the unscaled sculpt. The instruments
   // refer to this point so their barrels stay full-size when the head changes.
   const rightEye = v(-.121,.048,.220)
-  const rig = {left, right, torso, head, rightEye, tool, root}
+  // Leave the handle at the hand origin. The arm reaches a separate
+  // wrist landmark behind the palm, so a cuff cannot swallow the fingers.
+  const frame=new T.Matrix4(),shaft=v(),back=v(),across=v()
+  const halfGlove=[matte,portrait]
+  function grip(hand,x=0,y=0,z=0,radius=.04) {
+    const limb=hand===right?limbs[0]:limbs[1]
+    limb.open=0
+    limb.flat=false
+    limb.radius=Math.min(.056,Math.max(.012,radius))
+    limb.direction.set(x,y,z).normalize()
+  }
+  function relax(hand,amount=1) {
+    for(const limb of limbs)if(!hand||hand===limb.hand){
+      limb.open=amount
+      limb.flat=false
+      limb.radius=.04
+    }
+  }
+  function flat(hand) {
+    relax(hand)
+    const limb=hand===right?limbs[0]:limbs[1]
+    limb.flat=true
+  }
+  const rig = {left, right, torso, head, rightEye, tool, root, grip, relax, flat}
   room.equip?.(slot, rig)
   function segment(bone, a, b) {
     bone.position.copy(a)
@@ -578,17 +558,42 @@ export function createRoomWorker(T, slot, room = {}) {
     bone.scale.y = scratch.length() / .35
     bone.quaternion.setFromUnitVectors(up, scratch.normalize())
   }
-  function reach({side, shoulder, hand, elbow, axis, bend, upper, lower}) {
+  function reach(limb,kind) {
+    const {side, shoulder, hand, elbow, axis, bend, upper, lower, wrist, fingers, open, radius} = limb
+    fingers.geometry=sculptHand(T,side,kind)
+    fingers.material=kind===1?halfGlove:kind===2?portrait:matte
+    const weights=fingers.morphTargetInfluences
+    weights[0]=limb.flat?0:open
+    weights[1]=Math.max(0,(.04-radius)/.028)
+    weights[2]=Math.max(0,(radius-.04)/.016)
+    weights[3]=limb.flat?1:0
     shoulder.set(side*.339,.419,.022).applyQuaternion(torso.quaternion).add(torso.position)
-    axis.subVectors(hand.position, shoulder)
-    const armSpan = axis.length()
-    axis.normalize()
-    // Bend outwards, away from the apron, keeping the wrist locked to its grip.
-    bend.set(side*.82,-.68,-.91)
-    bend.addScaledVector(axis, -bend.dot(axis)).normalize()
-    elbow.copy(shoulder).lerp(hand.position,.5).addScaledVector(bend, Math.sqrt(Math.max(.002,.35**2 - armSpan**2/4)))
+    function solve(target) {
+      axis.subVectors(target, shoulder)
+      const armSpan = axis.length()
+      axis.normalize()
+      bend.set(side*.82,-.68,-.91)
+      bend.addScaledVector(axis, -bend.dot(axis)).normalize()
+      elbow.copy(shoulder).lerp(target,.5).addScaledVector(bend, Math.sqrt(Math.max(.002,.286**2 - armSpan**2/4)))
+    }
+    if(!open&&limb.direction.lengthSq()){
+      // Roll the fist about the shaft so the heel of the palm points
+      // back along the forearm. The fingers stay centred on the handle.
+      solve(hand.position)
+      shaft.copy(limb.direction)
+      back.subVectors(elbow,hand.position)
+      across.crossVectors(back,shaft)
+      if(across.lengthSq()<1e-6)across.set(0,1,0).cross(shaft)
+      if(across.lengthSq()<1e-6)across.set(1,0,0).cross(shaft)
+      across.normalize()
+      back.crossVectors(shaft,across)
+      hand.quaternion.setFromRotationMatrix(frame.makeBasis(across,back,shaft))
+    }
+    wrist.set(side*(radius+.019)*(1-open),.092,-.041+.029*open)
+      .applyQuaternion(hand.quaternion).add(hand.position)
+    solve(wrist)
     segment(upper, shoulder, elbow)
-    segment(lower, elbow, hand.position)
+    segment(lower, elbow, wrist)
   }
   const smooth = u => u * u * (3 - 2 * u)
   function liftAt(t) {
@@ -613,15 +618,23 @@ export function createRoomWorker(T, slot, room = {}) {
       hammer.position.set(-.34-.152*lift, 1.085+.466*lift, .53-.221*lift)
       hammer.rotation.set(-1.16*lift, hammerYaw-.553*lift, 0, 'YXZ')
       right.position.copy(hammer.position)
+      // Lock the roll too. At impact the forearm and handle briefly
+      // align and no longer define a unique plane for the knuckles.
       right.quaternion.copy(hammer.quaternion)
+      right.rotateZ(.49)
+      grip(right)
       left.position.set(.399,1.017,.537)
-      left.rotation.set(.29,-.664,0,'YXZ')
+      grip(left,-.304,-.15,.387,.047)
     } else if (slot === 1) {
       for (const {side, hand} of limbs) {
-        // At rest, release the moving beam and hook thumbs over the belt.
-        if (waiting) hand.position.set(side*.252,.922,.209)
-        else hand.position.set(side*.216,.90+pump,.67)
-        hand.rotation.set(0,side*PI/2,0)
+        if(waiting){
+          hand.position.set(side*.447,.777,.24)
+          hand.rotation.set(.08,side*.19,0)
+          relax(hand)
+        }else{
+          hand.position.set(side*.347,.90+pump,1.31-Math.sqrt(.64**2-(.01+pump)**2))
+          grip(hand,-side,0,0,.044)
+        }
       }
     } else if (slot === 2) {
       // Pivot around the immersed tooth so the grips stay clear of the beard
@@ -631,21 +644,22 @@ export function createRoomWorker(T, slot, room = {}) {
       tool.position.set(0,.69+dip,1.2).sub(scratch)
       for (const {side, hand} of limbs) {
         hand.position.set(side*.155,1.017,.591).applyQuaternion(tool.quaternion).add(tool.position)
-        hand.rotation.set(.457,-side*.324,0,'YXZ')
-        hand.quaternion.premultiply(tool.quaternion)
+        scratch.set(-side*.068,-.107,.20).applyQuaternion(tool.quaternion)
+        grip(hand,scratch.x,scratch.y,scratch.z,.032)
       }
     } else if (slot === 3) {
       tool.position.x = working ? .106*sin(t*5) : 0
       for (const {side, hand} of limbs) {
         hand.position.set(side*.216 + tool.position.x,1.105,.656+side*.038)
-        hand.rotation.y = PI/2-.173
+        grip(hand,-side*.589,0,-side*.103,.029)
       }
     } else {
       const h = working ? (1-cos(t*2.6))*.5 : 0
       tool.position.set(0,.23*h,-.223*h)
       for (const {side, hand} of limbs) {
-        hand.position.set(side*.151,.938,.632).add(tool.position)
-        hand.rotation.set(.08,0,0)
+        hand.position.set(side*.149,.927,.632).add(tool.position)
+        hand.rotation.set(-.67,0,0)
+        flat(hand)
       }
     }
   }
@@ -659,6 +673,7 @@ export function createRoomWorker(T, slot, room = {}) {
     head.position.set(0,neckHeight,.076)
     apron.position.y = .023*Math.abs(stride)
     apron.rotation.y = .133*stride
+    relax()
     if (room.pose) {
       // The room owns the grips and gaze. The common skeleton solves elbows
       // after posing so tools stay in the hands throughout the work cycle.
@@ -667,7 +682,7 @@ export function createRoomWorker(T, slot, room = {}) {
       head.rotation.set(.045+.036*sin(t*2.5), waiting ? .22*sin(t*.78) : 0, .032*sin(t*1.8))
       for (const {side, hand} of limbs) {
         if (working) hand.position.set(side*.23,1.03,.62)
-        else hand.position.set(side*.252,.922,.209)
+        else hand.position.set(side*.447,.777,.24)
         hand.rotation.set(0,0,0)
       }
       if (working) room.pose(slot,t,rig)
@@ -682,14 +697,216 @@ export function createRoomWorker(T, slot, room = {}) {
       leg.position.set(side*(moving ? .196 : .248),moving ? Math.max(0,side*cos(stridePhase))*.131 : 0,
         moving ? step*.285 : side*stagger)
       if (moving) {
-        hand.position.set(side*.445,.839+.075*step,.087-step*.205)
-        hand.rotation.set(.3*step,0,0)
+        // Fingers loosen on the forward swing and curl slightly on return.
+        relax(hand,.985-.015*step)
+        hand.position.set(side*.507,.758+.075*step,.087-step*.205)
+        hand.rotation.set(.35*step,.09*side,.054*side)
       }
-      reach(limb)
+      reach(limb,Math.abs(identity)%3)
     }
   }
   update(0)
   // Height used to project the selection target in both room and bridge
   // views, from the boot sole to the top of the curled felt cap.
   return { root, update, height:hipHeight+neckHeight+capHeight*head.scale.y }
+}
+
+// A hand is one indexed mesh. All poses have the same topology, allowing
+// the fingers to fit a range of tool diameters without allocating per frame.
+// +Z runs from little finger to index, +Y towards the forearm. Model the
+// left hand once, mirroring the surface winding for the right.
+const handShapes=new Map()
+function sculptHand(T,side,kind) {
+  const key=kind*2+(side>0?1:0)
+  if(handShapes.has(key))return handShapes.get(key)
+  const {sin,cos,PI}=Math
+  const v=(...xyz)=>new T.Vector3(...xyz)
+  const indices=[],bare=[],colors=[]
+  const hide=new T.Color(kind===1?0x70492e:0x8c4d29)
+  const skin=new T.Color(0xffebdd),nail=new T.Color(0xffe8df)
+  function build(radius,open=false,base=false,flat=false) {
+    const points=[]
+    function connect(ring,next,faces){
+      if(!base)return
+      for(let j=0;j<ring.length;j++){
+        const k=(j+1)%ring.length
+        faces.push(ring[j],ring[k],next[j],ring[k],next[k],next[j])
+      }
+    }
+    function surface(rows,sides,sample,neighbour=null) {
+      const palm=sides===36
+      const rings=[]
+      let faces=indices
+      for(let i=0;i<rows;i++){
+        const ring=[]
+        for(let j=0;j<sides;j++) {
+          const angle=2*PI*j/sides-(palm?PI/3:0)
+          const [p,color,light]=sample(i,angle)
+          if(!i&&neighbour&&j>=8&&j<=10){
+            // The last three vertices on the little-finger side of a
+            // knuckle also belong to the finger next to it.
+            const shared=neighbour[12-j]
+            ring.push(shared)
+            p.x*=side
+            p.lerp(v().fromArray(points,3*shared),.5).toArray(points,3*shared)
+            continue
+          }
+          ring.push(points.length/3)
+          points.push(side*p.x,p.y,p.z)
+          if(!base)continue
+          const skinTone=color!==hide
+          const gain=(skinTone?.88:1.63)*light*(color===nail?1.32:1)
+          colors.push(color.r*gain,color.g*gain,color.b*gain)
+          faces=skinTone&&kind===1?bare:indices
+        }
+        if(i)connect(rings[i-1],ring,faces)
+        rings.push(ring)
+      }
+      if(base){
+        const end=palm?rings[0]:rings.at(-1)
+        for(let j=1;j<sides-1;j++){
+          if(palm)indices.push(end[0],end[j+1],end[j])
+          else faces.push(end[0],end[j],end[j+1])
+        }
+      }
+      return rings
+    }
+    // Flatter at the metacarpals, fuller at the heel. The four ridges
+    // converge towards the wrist and continue into the knuckles.
+    const palm=[
+      [.119,.049,.05,-.017,.69],[.092,.052,.061,-.013,.79],
+      [.073,.052,.067,-.008,.9],[.052,.05,.077,-.006,1],
+      [.034,.045,.085,-.003,1.03],[.019,.042,.089,0,1],
+      [.005,.04,.092,0,1.08]
+    ]
+    const palmRings=surface(palm.length,36,(i,a)=>{
+      const [y,rx,rz,z,w]=palm[i],q=sin(a),d=cos(a)
+      const ridge=-cos(q*PI*4+.08),back=Math.max(0,d)
+      const f=Math.min(1,i/6)
+      const crease=(1-ridge)*back*f
+      const x=flat?.014*(1-f):open?.009*f:radius+.035-.015*(1-f)
+      const p=v(x+rx*d*(1+.26*q*q)-.0037*crease,y+.018*q*q*f-.004*q*f,
+        z+rz*q*(1+.14*d*d)-(open?0:.027*(1-f)))
+      return [p,kind===2?skin:hide,w*(1-.13*crease+.11*back)]
+    })
+    // Rounded pads, narrower joint creases and a slightly raised nail.
+    // The local cross section turns with each phalanx, including the tip.
+    function digit(path,width,thumb=false,neighbour=null) {
+      const points=path.map(xyz=>v(...xyz))
+      const profiles=[1.13,1.15,1.03,.95,1.012,.92,.94,.88,.82,.87,.79,.75,.6,.34,.065]
+      const light=[1.07,1.04,1,.85,1.13,.76,1.04,.97,.75,1.08,.94,1.12,1.15,.97,.8]
+      const axis=v(),across=v(),lateral=v()
+      return surface(points.length,12,(i,a)=>{
+        axis.subVectors(points[Math.min(i+1,points.length-1)],points[Math.max(0,i-1)]).normalize()
+        if(thumb)across.set(0,0,1).addScaledVector(axis,-axis.z).normalize()
+        else across.set(-axis.y,axis.x,0).normalize()
+        lateral.crossVectors(axis,across)
+        const c=cos(a),s=sin(a),exposed=kind===2||kind===1&&i>4
+        const edge=kind===1&&i===4
+        const cap=exposed&&i>=10&&i<=13&&c>.6
+        const root=thumb?[.51,.91,1.12,1.16][i]??1:i===0?1.19:1
+        const r=width*profiles[i]*root*(edge?1.13:exposed?.92:1)
+        const p=points[i].clone().addScaledVector(across,r*c*(1+.16*s*s)+(cap?.0016:0))
+          .addScaledVector(lateral,r*s*(1+.12*c*c))
+        const shade=light[i]*(1-(thumb?.18:.43)*s**6+.11*c)
+        return [p,cap?nail:exposed?skin:hide,shade*(edge?1.34:1)]
+      },neighbour)[0]
+    }
+    const roots=[]
+    for(let n=0;n<4;n++){
+      const z=[-.069,-.025,.022,.068][n],width=[.0205,.023,.024,.0227][n]
+      const top=[-.015,-.031,-.037,-.029][n]
+      const length=[.121,.148,.156,.143][n]
+      // Each digit has a different resting arc. The index opens furthest,
+      // while the shorter little finger folds back towards the palm.
+      const arc=[1.22,1.1,.89,.64][n],fan=[-.019,-.008,.004,.018][n]
+      const r=radius+width*.95
+      const path=[]
+      for(const f of [0,.097,.18,.33,.39,.431,.5,.598,.65,.704,.766,.838,.913,.973,1]){
+        if(flat){
+          path.push([-.007-.011*f,top-length*f,z+fan*1.6*f])
+        }else if(open){
+          const angle=arc*(.12+.39*f+.45*Math.max(0,f-.4))
+          path.push([.016-length*f*sin(angle),top-length*f*cos(angle),z+fan*f])
+        }else{
+          const u=.19+f*[2.91,3.21,3.36,3.17][n]
+          // The tips curl back under the thumb. A narrow pen draws the
+          // fingertip closer to the palm than a heavy wrapped haft.
+          const offset=Math.max(0,f-.67)*3
+          path.push([(r+.01*(1-f))*cos(u),-r*sin(u)+.007*offset,z+(n-1.5)*.003*f])
+        }
+      }
+      roots.push(digit(path,width,false,roots.at(-1)))
+    }
+    // Walk the outer perimeter of the four joined knuckles. Interpolate
+    // the final two palm rings into it to blend the tendons into the web.
+    const [little,ring,middle,index]=roots
+    const edge=[...little.slice(0,3),ring[11],...ring.slice(0,3),middle[11],...middle.slice(0,3),
+      index[11],...index.slice(0,9),...middle.slice(5,9),...ring.slice(5,9),...little.slice(5)]
+    for(const [row,blend] of [[5,.24],[6,.63]]){
+      palmRings[row].forEach((id,j)=>{
+        const p=v().fromArray(points,3*id),target=v().fromArray(points,3*edge[j])
+        p.lerp(target,blend).toArray(points,3*id)
+      })
+    }
+    connect(palmRings.at(-1),edge,indices)
+    // Three slender welts fan out from the leather cuff. Follow the
+    // existing palm vertices so the seams flex with the back of the hand.
+    if(kind!==2)for(const j of [3,6,9]){
+      surface(6,6,(i,a)=>{
+        const p=v().fromArray(points,3*palmRings[i+1][j])
+        const width=i===0||i===5?.0005:.0027
+        p.x=p.x*side+width*cos(a)
+        p.z+=width*sin(a)
+        return [p,hide,.64+1.35*Math.max(0,cos(a))**3]
+      })
+    }
+    // The opposing thumb crosses the index, with a broad thenar pad.
+    const r=radius+.025
+    const thumb=open?
+      [[.003,.057,.019],[-.011,.044,.03],[-.019,.03,.05],[-.027,.016,.068],
+       [-.04,.003,.09],[-.05,-.012,.096],[-.059,-.024,.101],[-.066,-.035,.104],
+       [-.07,-.043,.105],[-.076,-.052,.106],[-.08,-.061,.106],[-.082,-.068,.105],
+       [-.084,-.075,.103],[-.084,-.08,.101],[-.084,-.082,.10]]:
+      [[r,.052,.025],[r-.008,r,.042],[.035,r+.009,.063],[.015,r+.012,.074],
+       [-.01,r+.01,.076],[-.03,r+.005,.072],[-.049,r,.064],[-r-.009,r-.012,.057],
+       [-r-.016,r-.022,.052],[-r-.023,.033,.046],[-r-.025,.025,.042],[-r-.026,.015,.038],
+       [-r-.026,.007,.034],[-r-.025,.002,.032],[-r-.024,-.001,.031]]
+    if(flat)for(const p of thumb){
+      p[0]=-.005+.18*p[0]
+      p[2]=p[2]*1.24
+    }
+    digit(thumb,.028,true)
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.Float32BufferAttribute(points,3))
+    if(base){
+      const leatherCount=indices.length
+      if(bare.length){
+        indices.push(...bare)
+        g.addGroup(0,leatherCount,0)
+        g.addGroup(leatherCount,bare.length,1)
+      }
+      if(side<0)for(let i=0;i<indices.length;i+=3)[indices[i],indices[i+1]]=[indices[i+1],indices[i]]
+    }
+    g.setIndex(indices)
+    g.computeVertexNormals()
+    return g
+  }
+  const g=build(.04,false,true)
+  g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  const targets=[build(.04,true),build(.012),build(.056),build(.04,true,false,true)]
+  // Unwrap the entire hand with the fingers extended. The same coordinates
+  // cross the web and all four knuckles, even when curled into a fist.
+  const flat=targets[3].attributes.position,uv=[],fingertips=new Set(bare)
+  for(let i=0;i<flat.count;i++){
+    const x=side*flat.getX(i),y=flat.getY(i),z=flat.getZ(i)
+    // The leather and the bare forehead share the upper left of each map.
+    if(kind!==2&&!fingertips.has(i))uv.push(.229+1.19*z+.33*x,.79+1.12*y-.25*x)
+    else uv.push(.165+.358*z+.096*x,.89+.316*y-.071*x)
+  }
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  for(const attribute of ['position','normal'])
+    g.morphAttributes[attribute]=targets.map(t=>t.attributes[attribute])
+  handShapes.set(key,g)
+  return g
 }

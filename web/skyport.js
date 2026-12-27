@@ -695,7 +695,7 @@ export function buildSkyport(kit){
   batch(held);tool.add(held)
  }
  const toward=vec(),tip=vec()
- function pose(i,t,{left,right,torso,head,rightEye,tool}){
+ function pose(i,t,{left,right,torso,head,rightEye,tool,grip,flat}){
   const s=sin(t*2.17)
   if(i===0){
    const a=arm(t)
@@ -703,8 +703,8 @@ export function buildSkyport(kit){
    head.rotation.set(.124,.13*sin(t*1.27),.04*s)
    for(const hand of [left,right]){
     const k=hand===left?1:-1
-    hand.position.set(k*.325*cos(a),1.014+k*.325*sin(a),.583)
-    hand.rotation.set(0,0,a+PI/2)
+    hand.position.set(k*.327*cos(a),1.014+k*.327*sin(a),.592)
+    grip(hand,-sin(a),cos(a),0,.042)
    }
   }else if(i===1){
    // Place the eyecup at the right eye, then solve both forearms to
@@ -716,31 +716,40 @@ export function buildSkyport(kit){
    tool.position.z+=.072 // Leave room for the brow and nose behind the eyecup.
    tool.position.applyQuaternion(head.quaternion).add(head.position)
     .applyQuaternion(torso.quaternion).add(torso.position)
-   right.position.set(-.061,-.029,.132).applyQuaternion(tool.quaternion).add(tool.position)
-   left.position.set(.107,-.144,.338).applyQuaternion(tool.quaternion).add(tool.position)
-   right.quaternion.copy(tool.quaternion);left.quaternion.copy(tool.quaternion)
+   // Between the brass collars and around the angled wooden handle.
+   right.position.set(0,0,.18).applyQuaternion(tool.quaternion).add(tool.position)
+   tip.set(0,0,1).applyQuaternion(tool.quaternion)
+   grip(right,tip.x,tip.y,tip.z,.056)
+   left.position.set(.082,-.122,.341).applyQuaternion(tool.quaternion).add(tool.position)
+   tip.set(-.101,.135,.014).applyQuaternion(tool.quaternion)
+   grip(left,tip.x,tip.y,tip.z,.027)
   }else if(i===2){
    const a=throwAt(t)
    torso.rotation.x=.237+.104*sin(t*1.37)
    head.rotation.set(-.192-.08*s,.338,0)
    for(const hand of [left,right]){
     hand.position.set(hand===left?.211:-.211,.77+.376*cos(a),.612+.376*sin(a))
-    hand.rotation.set(a,PI/2,0)
+    grip(hand,hand===left?-1:1,0,0,.045)
    }
   }else if(i===3){
    torso.rotation.x=.352+.027*s
    head.rotation.set(.25,.068*sin(4*t),0)
    tool.position.set(-.083+.121*sin(1.88*t),.954+.006*abs(sin(t*8)),.752+.045*sin(5*t))
    right.position.copy(tool.position).add(tip.set(0,.136,-.076))
-   left.position.set(.367,.989,.676)
-   left.rotation.x=.185
+   grip(right,0,.308,-.172,.012)
+   left.position.set(.367,.991,.676)
+   flat(left)
+   left.rotation.set(-PI/2,0,PI/2,'ZXY')
   }else{
    const rise=.5-.5*cos(t*2.13)
    torso.rotation.x=.304-.165*rise
    head.rotation.set(.189,-.09*rise,0)
    tool.position.set(0,.872+.308*rise,.731-.235*rise)
-   right.position.copy(tool.position);right.position.x-=.251
-   left.position.copy(tool.position);left.position.x+=.251
+   for(const hand of [right,left]){
+    hand.position.set(hand===left?.29:-.29,.02,-.018).add(tool.position)
+    flat(hand)
+    hand.rotation.x=-.64
+   }
   }
  }
  function update(t,active=[]){

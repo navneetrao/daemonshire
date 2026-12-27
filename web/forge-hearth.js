@@ -295,8 +295,9 @@ export function buildHearth({T,scene,mat,box,group,cylinder,stone,batch}){
  upper.userData.dynamic=pleats.userData.dynamic=true
  box(upper,wood,-.362,0,0,.815,.081,.48,.018)
  box(upper,steel,-.64,.008,.218,.105,.111,.092,.01)
- disc(upper,wood,-.64,0,0,.044,.75)
- for(const z of [-.366,.366])disc(upper,brass,-.64,0,z,.05,.035)
+ // Allow a full hand between the board edge and each brass stop.
+ disc(upper,wood,-.64,0,0,.044,.956)
+ for(const z of [-.464,.464])disc(upper,brass,-.64,0,z,.05,.035)
  box(bellows,wood,-.375,-.386,0,.863,.078,.499,.011).rotation.z=.351
  const leather=wood.clone()
  leather.color.multiply(new T.Color(0x713c2a))

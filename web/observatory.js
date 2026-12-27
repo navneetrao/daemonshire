@@ -858,7 +858,7 @@ export function buildObservatory(kit) {
     torso.rotation.x-=.19*near
     head.rotation.x-=.21*near
   }
-  function pose(i,t,{right,left,head,rightEye,torso,tool}){
+  function pose(i,t,{right,left,head,rightEye,torso,tool,grip,flat}){
     torso.rotation.set(.231,0,0)
     head.rotation.set(.122,.058*sin(t*1.35),0)
     if(i===0){
@@ -872,8 +872,9 @@ export function buildObservatory(kit) {
         .sub(torso.position).applyQuaternion(inverseTorso.copy(torso.quaternion).invert()).sub(eyeOffset)
       const a=focusAngle(t)
       right.position.set(-.211+.117*cos(a),1.284+.117*sin(a),.519)
+      grip(right,0,0,1,.027)
       left.position.set(.213,1.341,.521)
-      left.rotation.x=PI/2
+      grip(left,0,1,0,.029)
     }else if(i===1||i===4){
       torso.rotation.x=.309+.034*sin(t*2.1)
       head.rotation.x=.149+.047*sin(t*3)
@@ -882,21 +883,27 @@ export function buildObservatory(kit) {
       const y=i===1?.917:1.043-.066*x
       tool.position.set(x,y,z)
       right.position.set(x-.09,y+.19,z-.079)
-      right.rotation.set(.972,-.354,.39)
-      left.position.set(.294,y+.074,.677)
-      left.rotation.set(.19,.238,0)
+      grip(right,-.293,.618,-.257,.013)
+      // Keep the other palm on the chart or on the sloping right page.
+      left.position.set(.294,i===1?.953:1.086,.677)
+      flat(left)
+      left.rotation.set(-PI/2,0,PI/2+(i===1?0:.066),'ZXY')
     }else if(i===2){
       const a=crankAngle(t)
       torso.rotation.y=.192*sin(a)
       head.rotation.x=-.319+.081*cos(.853*t)
       right.position.set(.201*cos(a),1.034+.201*sin(a),.514)
-      left.position.set(.246,1.053,.753)
-      left.rotation.x=.38
+      grip(right,0,0,1,.027)
+      left.position.set(.265,1.086,.877)
+      flat(left)
+      left.rotation.set(-PI/2,0,PI/2,'ZXY')
     }else{
       const a=dialAngle(t)
       head.rotation.set(-.062,.083*cos(t),a*.218)
       right.position.set(-.298*cos(a),1.366-.298*sin(a),.575)
       left.position.set(.298*cos(a),1.366+.298*sin(a),.575)
+      grip(right,0,0,1,.027)
+      grip(left,0,0,1,.027)
     }
   }
   function update(t,active,snap=false){

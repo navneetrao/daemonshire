@@ -183,3 +183,69 @@ test('blinks and beard movement are local to each worker sharing the head geomet
  assert.equal(first.morphTargetInfluences[1],0)
  assert.notEqual(first.morphTargetInfluences[0],second.morphTargetInfluences[0])
 })
+
+test('the three pairs of hands relax on the move and keep their own grip across swaps',()=>{
+ const smith=createRoomWorker(T,0),walker=createRoomWorker(T,0,{pose(){}})
+ const designs=new Set()
+ function lowestVertex(mesh){
+  let y=Infinity
+  const p=new T.Vector3()
+  for(let i=0;i<mesh.geometry.attributes.position.count;i++)
+   y=Math.min(y,mesh.getVertexPosition(i,p).y)
+  return y
+ }
+ for(const identity of [0,1,2,0]){
+  pose(smith,.36,{identity})
+  pose(walker,.36,{identity,moving:true})
+  for(const name of ['Left hand','Right hand']){
+   const closed=smith.root.getObjectByName(name),open=walker.root.getObjectByName(name)
+   assert.equal(closed.geometry,open.geometry)
+   assert.ok(lowestVertex(open)<lowestVertex(closed)-.06,'fingertips extend on release')
+   const g=closed.geometry
+   designs.add(g)
+   for(const key of ['position','normal']){
+    for(const attr of g.morphAttributes[key]){
+     assert.equal(attr.count,g.attributes.position.count)
+     assert.ok(attr.array.every(Number.isFinite))
+    }
+   }
+   if(identity===1)assert.equal(g.groups.reduce((n,a)=>n+a.count,0),g.index.count,'both fingerless glove materials cover the mesh')
+  }
+ }
+ assert.equal(designs.size,6,'a mirrored pair per character')
+})
+
+test('the hammer stays seated in the smith’s palm throughout wind-up, strike and recovery',()=>{
+ let rig
+ const smith=createRoomWorker(T,0,{equip:(_,bones)=>{rig=bones}})
+ const hammer=smith.root.getObjectByName('Smith hammer')
+ const reference=hammer.quaternion.clone().invert().multiply(rig.right.quaternion)
+ for(let i=0;i<=60;i++){
+  smith.update(i/60)
+  assert.ok(rig.right.position.distanceTo(hammer.position)<1e-6)
+  const relative=hammer.quaternion.clone().invert().multiply(rig.right.quaternion)
+  assert.ok(relative.angleTo(reference)<1e-6,'no rolling around the haft')
+ }
+})
+
+test('the bellows operator releases the beam and the file grip resets after a stride',()=>{
+ for(const slot of [1,3]){
+  let rig
+  const worker=createRoomWorker(T,slot,{equip:(_,bones)=>{rig=bones}})
+  worker.update(.43)
+  const pose=rig.right.quaternion.clone()
+  const fingers=rig.right.getObjectByName('Right hand')
+  const hold=fingers.morphTargetInfluences.slice()
+  if(slot===1){
+   const {x,y,z}=rig.right.position
+   assert.ok(Math.abs(Math.hypot(y-.89,z-1.31)-.64)<1e-6,'hand follows the hinge arc')
+   assert.ok(Math.abs(x)>.33,'knuckles outside the board')
+   worker.update(.43,{waiting:true})
+   assert.notDeepEqual(fingers.morphTargetInfluences,hold)
+  }
+  worker.update(.59,{moving:true,stridePhase:1.2})
+  worker.update(.43)
+  assert.ok(rig.right.quaternion.angleTo(pose)<1e-6)
+  assert.deepEqual(fingers.morphTargetInfluences,hold)
+ }
+})

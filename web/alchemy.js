@@ -685,7 +685,7 @@ export function buildAlchemy(kit){
   const y=1.291+.063*cos(t*1.91)
   return {angle,y}
  }
- function pose(i,t,{left,right,torso,head,tool}){
+ function pose(i,t,{left,right,torso,head,tool,grip,relax,flat}){
   torso.rotation.x=[.342,.25,.311,.377,.416][i]
   head.rotation.x=.093+.043*sin(t*2.213+i)
   head.rotation.y=.113*cos(t*1.17+i)
@@ -698,34 +698,45 @@ export function buildAlchemy(kit){
    tool.quaternion.setFromUnitVectors(up,delta.normalize())
    right.position.copy(b)
    left.position.lerpVectors(a,b,.662)
-   left.rotation.x=-.43;right.rotation.x=-.67
+   grip(right,delta.x,delta.y,delta.z,.045)
+   grip(left,delta.x,delta.y,delta.z,.038)
    torso.rotation.z=-.067*cos(u)
   }else if(i===1){
    const u=turn(t)
    for(const s of [-1,1]){
     const hand=s<0?right:left
-    hand.position.set(s*.308*cos(u),1.115+s*.308*sin(u),.719)
-    hand.rotation.z=u
+    hand.position.set(s*.308*cos(u),1.115+s*.308*sin(u),.731)
+    grip(hand,-sin(u),cos(u),0,.042)
    }
    torso.rotation.z=.084*sin(t*1.45)
   }else if(i===2){
    const {angle,y}=pouring(t)
    tool.position.set(.161-.285*sin(angle),y,.716)
    tool.rotation.z=-angle
-   right.position.copy(tool.position)
-   right.rotation.z=-angle
-   left.position.set(.247,1.009,.665)
+   // Cup the bulb on the near side and steady the receiving flask.
+   right.position.set(-.022,.054,-.137).applyQuaternion(tool.quaternion).add(tool.position)
+   relax(right,.65)
+   right.rotation.set(-1.43,-1.81,.175-angle,'ZYX')
+   left.position.set(.299,.961,.707)
+   relax(left,.65)
+   left.rotation.set(-.07,.15,.54)
    head.rotation.y=.203
   }else if(i===3){
    const u=t*5.24
    right.position.set(-.083+.081*sin(u),1.147+.078*cos(u),.68+.046*cos(u))
-   left.position.set(.213,1.052,.654)
    tool.position.copy(right.position);tool.rotation.z=.273
+   grip(right,-sin(.273),cos(.273),0,.052)
+   left.position.set(.274,1.065,.676)
+   relax(left,.55)
+   left.rotation.set(-.51,.378,.68)
    torso.rotation.x+=.036*sin(u)
   }else{
    right.position.set(-.193+.072*sin(t*5),1.093,.657+.042*cos(t*4))
-   left.position.set(.28,1.027,.639)
    tool.position.copy(right.position)
+   grip(right,-.196,.471,-.348,.012)
+   left.position.set(.25,1.026,.639)
+   flat(left)
+   left.rotation.set(-PI/2,0,PI/2+.11,'ZXY')
   }
  }
  function update(t,active){
