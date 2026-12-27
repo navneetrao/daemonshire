@@ -117,6 +117,36 @@ test('rotation, focus, medals, worker and overflow clicks share the camera trans
  assert.equal(menu.value,'classic')
 })
 
+test('switching to 2D mid-walk carries the gnome and its route to the new upper room',t=>{
+ const doc=globalThis.document
+ t.after(()=>{globalThis.document=doc})
+ globalThis.document={createElement:()=>({naturalWidth:1585,naturalHeight:992})}
+ const ctx=new Proxy({createLinearGradient:grad,createRadialGradient:grad},{get:(o,k)=>o[k]??noop})
+ const surface={clientWidth:1180,clientHeight:922,setPointerCapture:noop}
+ const menu=selector(),scene=initTower(surface,ctx,menu,null)
+ const actors=[{agent:7,kind:'Survey'}]
+ let inspected
+ scene.controls(id=>inspected=id)
+ const draw=(playing=true)=>scene.drawStage({actors,playing,delta:.05,cinema:true})
+ const at=(x,y)=>{
+   inspected=undefined
+   // The classic canvas at this size has unit scale and an offset of (-10, 81).
+   const point={clientX:x-10,clientY:y+81}
+   surface.onpointerdown(point);surface.onpointerup(point);surface.onlostpointercapture()
+   return inspected
+ }
+ draw()
+ actors[0].kind='Response'
+ draw()
+ menu.value='classic';menu.onchange();draw(false)
+ assert.equal(at(909,248),7,'leaving the right-hand Observatory')
+ assert.equal(at(333,248),undefined)
+ const crossing=Array.from({length:16},()=>{draw();return at(1060,204)})
+ assert.ok(crossing.includes(7),'following the route to the arch on the right')
+ for(let i=0;i<24;i++)draw()
+ assert.equal(at(312,250),7,'settled at the left-hand Skyport')
+})
+
 test('focus uses wall time while paused and respects reduced motion',t=>{
  const media=globalThis.matchMedia
  t.after(()=>{if(media)globalThis.matchMedia=media;else delete globalThis.matchMedia})

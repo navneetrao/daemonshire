@@ -2254,11 +2254,14 @@ function initTower(surface,c,selector,loadRenderer=typeof WebGL2RenderingContext
  })
  const {sin,cos,PI,min,max,abs,floor}=Math
  const gnomeSize=102
- const rooms=[[32,12],[608,12],[32,398],[608,398]]
- // Center of the painted passage at floor level, in 560 × 350 room coordinates.
- const doors=[[452,219],[156,223],[430,217],[174,208]].map(([x,y],n)=>
-   [rooms[n][0]+x,rooms[n][1]+y])
- const model=selector?createCutaway(c,rooms,art,selector):null
+ // Keep station IDs and the cutaway's projection fixed. In the 2D paintings
+ // the Skyport sits above the Forge and the Observatory above Alchemy.
+ const cutawayRooms=[[32,12],[608,12],[32,398],[608,398]]
+ const classicRooms=[cutawayRooms[1],cutawayRooms[0],cutawayRooms[2],cutawayRooms[3]]
+ let rooms=classicRooms
+ const doors=[[452,219],[156,223],[430,217],[174,208]]
+ function roomPoint(n,x,y){return [rooms[n][0]+x,rooms[n][1]+y]}
+ const model=selector?createCutaway(c,cutawayRooms,art,selector):null
  if(selector?.value==='classic')selector.onchange()
  let view=null,lastView
  const interiors=[],pending=new Set()
@@ -2429,12 +2432,11 @@ function initTower(surface,c,selector,loadRenderer=typeof WebGL2RenderingContext
      if(flights.has(agent)||flights.size>=3)continue
      const inbound=kind==='deliver'
      const origin=[p.x,p.y-96]
-     const [a,b]=rooms[n]
-     const port=view?view.wall(a+(n%2?70:490),b+70):[a+(n%2?70:490),b+70]
      // Unknown recipients use the tower post at the Skyport, never an invented agent.
-     const post=(kind==='delegate'||kind==='send')&&!view?.single?
-       (view?view.wall(764,124):[764,124]):port
-     flights.set(agent,{kind,room:n,start:t,from:inbound?port:origin,to:inbound?origin:post})
+     const port=(kind==='delegate'||kind==='send')&&!view?.single?
+       roomPoint(1,156,112):roomPoint(n,n%2?70:490,70)
+     const endpoint=view?view.wall(...port):port
+     flights.set(agent,{kind,room:n,start:t,from:inbound?endpoint:origin,to:inbound?origin:endpoint})
    }
  }
  function courierScene(render){
@@ -2777,7 +2779,7 @@ function initTower(surface,c,selector,loadRenderer=typeof WebGL2RenderingContext
    c.restore()
  }
  function enterRoom(p,x,y){
-   const n=p.n,[dx,dy]=doors[n]
+   const n=p.n,[dx,dy]=roomPoint(n,...doors[n])
    p.inside=n;p.x=dx;p.y=dy
    p.start=max(walkTime+.15,entryTimes[n])
    entryTimes[n]=p.start+.35
@@ -2785,7 +2787,7 @@ function initTower(surface,c,selector,loadRenderer=typeof WebGL2RenderingContext
    p.dir=Math.sign(x-dx)
  }
  function leave(p){
-   const [x,y]=doors[p.inside]
+   const [x,y]=roomPoint(p.inside,...doors[p.inside])
    p.route=[[x,y+30],[x,y]]
    p.leaving=true
  }
@@ -2862,6 +2864,17 @@ function initTower(surface,c,selector,loadRenderer=typeof WebGL2RenderingContext
    const top=viewport?.top??(small?62:78),bottom=viewport?.bottom??(cinema?78:small?93:122)
    const width=w-left,height=max(1,h-top-bottom)
    view=model?.enabled?model:null
+   const nextRooms=view?cutawayRooms:classicRooms
+   if(rooms!==nextRooms){
+     // A camera switch can happen mid-step or while paused. Carry the
+     // walker and its remaining waypoints with the painted room.
+     for(const p of crew.values()){
+       const dx=nextRooms[p.inside][0]-rooms[p.inside][0]
+       p.x+=dx
+       for(const point of p.route??[])point[0]+=dx
+     }
+     rooms=nextRooms
+   }
    const viewKey=view?.focusedRoom
    roomActive=false;overview=null
    if(view)loadRoom(viewKey)
