@@ -116,3 +116,47 @@ test('the same seat can change provider and journal tint independently on replay
  assert.ok(changed(blue,copper)>1,'the cap, hair and complexion change with the provider')
  assert.equal(changed(original,snapshot('Codex','#ff487e')),0,'returning to the session restores its appearance')
 })
+
+test('all three head sculpts follow their session between work, travel and pooled stations',()=>{
+ const faces=new T.Texture(),fabric=new T.Texture()
+ const bench=createRoomWorker(T,4,{faces,fabric})
+ const bridge=createRoomWorker(T,0,{faces,fabric,pose(){}})
+ function costume(worker,id,moving){
+   const parts=pose(worker,.35,{moving,identity:id})
+   const head=worker.root.getObjectByName('Gnome portrait')
+   assert.ok(parts.includes(head))
+   assert.equal(head.material.map,faces)
+   assert.ok(parts.some(m=>m.material.map===fabric))
+   assert.ok(parts.length<35)
+   const uv=head.geometry.attributes.uv
+   for(let i=0;i<uv.count;i++){
+     assert.equal(Math.floor(uv.getX(i)*3),id%3,'the face stays inside its atlas panel')
+     assert.ok(uv.getY(i)>0&&uv.getY(i)<1)
+   }
+   return head.geometry
+ }
+ const sculpts=[0,1,2].map(id=>costume(bench,id,false))
+ assert.equal(new Set(sculpts).size,3)
+ for(const id of [2,0,1,8,6,4]){
+   assert.equal(costume(bridge,id,true),sculpts[id%3])
+   assert.equal(costume(bench,id,false),sculpts[id%3])
+ }
+})
+
+test('blinks and beard movement are local to each worker sharing the head geometry',()=>{
+ const a=createRoomWorker(T,0),b=createRoomWorker(T,0)
+ const first=a.root.getObjectByName('Gnome portrait'),second=b.root.getObjectByName('Gnome portrait')
+ assert.equal(first.geometry,second.geometry)
+ const [hair,lids]=first.geometry.morphAttributes.position
+ for(const attr of [hair,lids]){
+   assert.equal(attr.count,first.geometry.attributes.position.count)
+   assert.ok(attr.array.every(Number.isFinite))
+   assert.ok(attr.array.some(n=>Math.abs(n)>.01))
+ }
+ pose(a,1.18,{identity:0})
+ assert.equal(first.morphTargetInfluences[1],1)
+ assert.equal(second.morphTargetInfluences[1],0)
+ pose(a,1.5,{identity:0})
+ assert.equal(first.morphTargetInfluences[1],0)
+ assert.notEqual(first.morphTargetInfluences[0],second.morphTargetInfluences[0])
+})

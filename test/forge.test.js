@@ -8,8 +8,8 @@ import {buildStations} from '../web/forge-stations.js'
 import {createRoomWorker} from '../web/forge-workers.js'
 
 const engine='three.module.min.js'
-const modules=[engine,'rooms.js','tower-shell.js','tower-foundation.js','tower-camera.js','tower-routes.js','tower-birds.js','tower-effects.js','observatory-dome.js','observatory.js','skyport.js','alchemy.js','forge.js','forge-kit.js','forge-hall.js','forge-hearth.js','forge-stations.js','gnome-head.js','forge-workers.js']
-const textures=['room-night.jpg','room-wood.jpg','forge-floor.jpg','forge-stone.jpg','forge-metal.jpg']
+const modules=[engine,'rooms.js','tower-shell.js','tower-foundation.js','tower-camera.js','tower-routes.js','tower-birds.js','tower-effects.js','observatory-dome.js','observatory.js','skyport.js','alchemy.js','forge.js','forge-kit.js','forge-hall.js','forge-hearth.js','forge-stations.js','gnome-faces.js','gnome-head.js','forge-workers.js']
+const textures=['room-night.jpg','room-wood.jpg','forge-floor.jpg','forge-stone.jpg','forge-metal.jpg','gnome-faces.jpg','gnome-fabric.jpg']
 const asset=name=>readFileSync(new URL('../web/'+name,import.meta.url))
 
 test('the local tower serves all room modules and textures with browser-compatible MIME types',async()=>{
@@ -37,6 +37,8 @@ test('the standalone lazy room module loads with the local Three.js engine and a
  assert.ok(end>start)
  const rooms=Buffer.from(page.toString('ascii',start+prefix.length,end),'base64')
  assert.ok(rooms.includes('export function createRoomRenderer'))
+ const faces=rooms.indexOf('function createGnomeFace(')
+ assert.ok(faces>=0&&faces<rooms.indexOf('function sculptGnome('),'gnome-faces.js precedes gnome-head.js')
  assert.ok(rooms.includes('data:text/javascript;base64,'+asset(engine).toString('base64')),engine)
  const bundle=await import(page.toString('ascii',start+"import('".length,end))
  assert.equal(typeof bundle.createRoomRenderer,'function')

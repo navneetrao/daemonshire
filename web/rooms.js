@@ -114,6 +114,8 @@ export function createRoomRenderer(lensColor=()=>undefined){
    if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false)
  }
  const paths=rooms.map(()=>null),traffic=createRoomTraffic(paths)
+ const wardrobe=Promise.all([texture('gnome-faces.jpg',false),texture('gnome-fabric.jpg',false)])
+   .then(([faces,fabric])=>({faces,fabric}))
  const loaded=new Map()
  function load(index){
    if(!loaded.has(index))loaded.set(index,index===-1?buildOverview():buildInterior(index))
@@ -121,9 +123,9 @@ export function createRoomRenderer(lensColor=()=>undefined){
  }
  async function buildInterior(index){
    const build=rooms[index]
-   const [floor,stone,metal,sky,wood]=await Promise.all([
+   const [floor,stone,metal,sky,wood,costume]=await Promise.all([
      texture('forge-floor.jpg'),texture('forge-stone.jpg'),texture('forge-metal.jpg'),
-     texture(night,false),build!==buildForge?texture('room-wood.jpg'):null
+     texture(night,false),build!==buildForge?texture('room-wood.jpg'):null,wardrobe
    ])
    // The image is shared, each lens needs its own crop and UV transform.
    const scene=new T.Scene(),vista=sky.clone()
@@ -137,6 +139,7 @@ export function createRoomRenderer(lensColor=()=>undefined){
      parent.add(smudge);return smudge
    }
    const room=build(kit)
+   Object.assign(room,costume)
    const moon=index===0?observatoryMoon(scene,vista):null
    batchForge(T,scene)
    paths[index]=room.routes.map(stationPath)
@@ -262,9 +265,9 @@ export function createRoomRenderer(lensColor=()=>undefined){
      interiors.push(await load(n))
      await new Promise(resolve=>requestAnimationFrame(resolve))
    }
-   const [floor,stone,metal,wood,sky]=await Promise.all([
+   const [floor,stone,metal,wood,sky,costume]=await Promise.all([
      texture('forge-floor.jpg'),texture('forge-stone.jpg'),texture('forge-metal.jpg'),
-     texture('room-wood.jpg'),texture(night,false)
+     texture('room-wood.jpg'),texture(night,false),wardrobe
    ])
    const shell=new T.Scene(),lens=new T.OrthographicCamera(-1,1,1,-1,.1,120)
    shell.environment=environment;shell.environmentIntensity=.45
@@ -282,7 +285,7 @@ export function createRoomRenderer(lensColor=()=>undefined){
      for(const worker of walkers)worker.root.visible=worker.shade.visible=false
      for(const [i,{x,direction,lower,e}] of crossings.entries()){
        if(!walkers[i]){
-         const worker=createRoomWorker(T,0,{pose(){}})
+         const worker=createRoomWorker(T,0,{...costume,pose(){}})
          worker.root.scale.setScalar(.81)
          worker.shade=new T.Mesh(patch,shade)
          worker.shade.rotation.x=-PI/2
