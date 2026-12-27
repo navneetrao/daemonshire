@@ -53,6 +53,7 @@ async function addSession(path,src,root,found,status){
   found.set(id,{path,root,meta:{id,src,mtime:s.mtimeMs,size:s.size,child:dirname(path).split(sep).includes('subagents')}})
 }
 const assets=Object.fromEntries(['tower.js','interiors.js','diorama.js','stars.png','forge.png','lab.png','dock.png','gnomes.png','trades.png','rook.png','props.png','rest.png','brewers.png','honors.png'].map(name=>['/'+name,name]))
+for(const name of ['three.module.min.js','forge.js','forge-kit.js','forge-hall.js','forge-hearth.js','forge-stations.js','forge-workers.js','forge-floor.jpg','forge-stone.jpg','forge-metal.jpg','forge-vista.jpg'])assets['/'+name]=name
 Object.assign(assets,{'/activity.js':'activity.js','/':'index.html','/app.js':'app.js','/parse.js':'parse.js','/style.css':'style.css'})
 return async(req,res)=>{
   const end=(n,obj)=>{res.writeHead(n,{'Content-Type':'application/json'});res.end(JSON.stringify(obj))}
@@ -65,7 +66,7 @@ return async(req,res)=>{
     const path=req.url
     if(req.method==='GET'&&Object.hasOwn(assets,path)){
       const file=assets[path],data=await readFile(new URL('./web/'+file,import.meta.url))
-      res.writeHead(200,{'Content-Type':{png:'image/png',html:'text/html',js:'text/javascript',css:'text/css',json:'application/json'}[file.split('.').pop()]})
+      res.writeHead(200,{'Content-Type':{png:'image/png',jpg:'image/jpeg',html:'text/html',js:'text/javascript',css:'text/css',json:'application/json'}[file.split('.').pop()]})
       return res.end(data)
     }
     if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['x-replay']!=='1')return end(403,{})

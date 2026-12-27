@@ -970,5 +970,11 @@ async function pollLive(watch){
 }
 
 requestAnimationFrame(frame)
-if(standalone)example()
+const entrance=globalThis.location?.hash
+if(entrance==='#forge'||entrance==='#forge-demo')tower.enterForge()
+if(entrance==='#forge-demo'){
+  example()
+  moveTo(14)
+  fillWindow(true)
+}else if(standalone)example()
 else startLive()

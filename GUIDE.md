@@ -23,6 +23,14 @@ The cutaway wraps the original artwork around angled side walls, with recessed p
 
 The 3D rooms use stone slab and timber floors, a masonry foundation, hanging lanterns and solid furniture. Turn or tilt the tower to see the sides of the worktables, cargo chests, barrels and anvil, and the shadows falling across the floor. The 2D view retains the original paintings.
 
+### Inside the Forge
+
+In **3D Tower**, click the furnace in the lower-left room to enter the Forge. A WebGL 2 browser loads the Three.js workshop on first entry. The tower overview, 2D view and browsers without WebGL 2 use the painted Forge. Both the local server and the standalone file include Three.js and the artwork.
+
+The workshop has five stations for the smith, bellows operator, quench worker, gear finisher and ingot handler. Each occupied station represents one session. Live can have an empty Forge. Hover over a worker for details or click to open its journal. Press **F** for full view, where captions appear on hover. Drag to turn, scroll to zoom, drag while zoomed to pan and use Shift-drag to turn while zoomed. Press **0** to fit the room. Click an empty area to return to the tower.
+
+To enter directly, open the local server address with `#forge` appended. Use `#forge-demo` for a full-window preview with three workers from the scripted replay. Opening the local server without a fragment still starts in Live.
+
 ## Adaptive towers
 
 Each room has five benches. Sub-agents get individual gnomes until more than five workers are active in that room. Then the room groups its helpers and gives primary sessions priority. Other rooms keep their helpers. Sleeping gnomes use spare benches. Select the gold count in a room to see the grouped workers’ journal entries. Select an entry to bring that gnome into view while paused.

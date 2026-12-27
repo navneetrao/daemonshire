@@ -258,6 +258,13 @@ export function initTower(surface,c,selector){
    [rooms[n][0]+x,rooms[n][1]+y])
  const model=selector?createCutaway(c,rooms,art,selector):null
  let view=null,lastView
+ let forge,forgeLoading=false,forgeActive=false,hovered
+ function loadForge(){
+   if(forgeLoading||typeof WebGL2RenderingContext==='undefined')return
+   forgeLoading=true
+   import('./forge.js').then(module=>module.createForge()).then(scene=>forge=scene)
+     .catch(error=>console.warn('Using the painted Forge.',error))
+ }
  const crew=new Map(),entryTimes=rooms.map(()=>0)
  let previousFrame=false,roomHits=[],walkTime=0
  function clearCrew(){crew.clear();entryTimes.fill(0);previousFrame=false}
@@ -274,6 +281,7 @@ export function initTower(surface,c,selector){
  }
  function fit(){magnify(0)}
  function medalAt(x,y){
+   if(forgeActive)return -1
    if(view){
      const i=view.badgeAt(x,y)
      return badges[i]>=0?i:-1
@@ -300,8 +308,9 @@ export function initTower(surface,c,selector){
        surface.title=group?'Open grouped workers in the journal':i<0?'':honors[i][0]+' · Click to revisit'
        if(view&&!group&&i<0){
          const x=(e.clientX-ox)/k,y=(e.clientY-oy)/k
-         const actor=hits.some(h=>abs(h.x-x)<h.s*.4&&y>h.y-h.s&&y<h.y)
-         const room=view.pick(x,y)
+         const actor=hits.findLast(h=>abs(h.x-x)<h.s*.4&&y>h.y-h.s&&y<h.y)
+         hovered=actor?.id
+         const room=forgeActive?2:view.pick(x,y)
          surface.title=actor?'Inspect gnome':zoom>1?'Drag to pan · Shift-drag to rotate':room<0?'Drag to rotate':view.single?'Return to the tower':'Enter '+roomNames[room]+' · Drag to rotate'
          if(surface.style)surface.style.cursor=actor?'pointer':'grab'
        }else if(surface.style)surface.style.cursor=i<0&&!group?'':'pointer'
@@ -316,6 +325,7 @@ export function initTower(surface,c,selector){
      }
    }
    surface.onlostpointercapture=()=>drag=null
+   surface.onpointerleave=()=>hovered=undefined
    surface.onpointerup=e=>{
      if(!drag||drag.moved||Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>5)return
      const x=(e.clientX-ox)/k,y=(e.clientY-oy)/k
@@ -326,7 +336,7 @@ export function initTower(surface,c,selector){
      const who=hits.slice().reverse().find(h=>abs(h.x-x)<h.s*.4&&y>h.y-h.s&&y<h.y)
      if(who)inspect(who.id)
      else if(view){
-       const n=view.pick(x,y)
+       const n=forgeActive?2:view.pick(x,y)
        if(n>=0)view.open(n)
      }
    }
@@ -736,6 +746,32 @@ export function initTower(surface,c,selector){
    p.x+=(tx-p.x)*v;p.y+=(ty-p.y)*v
    if(v===1){p.x=tx;p.y=ty;p.route.shift()}
  }
+ function paintForge(points,width,height,privateView,full){
+   c.drawImage(forge.canvas,0,0,width,height)
+   const shade=c.createRadialGradient(width*.48,height*.44,height*.19,width*.48,height*.44,Math.hypot(width,height)*.57)
+   shade.addColorStop(0,'#0b070200');shade.addColorStop(.66,'#130b060d');shade.addColorStop(1,'#0805079c')
+   box(0,0,width,height,shade)
+   for(const {x,y,s,e} of points){
+     if(x<0||x>width||y<0||y-s>height)continue
+     hits.push({id:e.agent,x,y,s})
+     if(full&&hovered!==e.agent)continue
+     const detail=hovered===e.agent
+     const label=String(e.agent+1).padStart(2,'0')+'  '+shortAction(e,privateView).slice(0,detail?2:1).join(' · ')
+     c.font='600 12px system-ui'
+     const w=min(width-12,c.measureText(label).width+24,detail?300:168)
+     const u=max(6,min(width-w-6,x-w/2)),v=min(y+5,height-29)
+     c.fillStyle='#160f0cdb';c.beginPath();c.roundRect(u,v,w,23,5);c.fill()
+     dot(u+9,v+11.5,3,lensColor(e.agent))
+     c.fillStyle='#fff1d6';c.textAlign='left';c.textBaseline='middle'
+     c.fillText(label,u+16,v+11.5,w-21)
+   }
+   for(const entry of roomHits){
+     entry.x=width-entry.w-12;entry.y=12
+     box(entry.x,entry.y,entry.w,32,'#25190bf0')
+     c.fillStyle='#ffe0a3';c.font='600 14px system-ui';c.textAlign='center';c.textBaseline='middle'
+     c.fillText(entry.label,entry.x+entry.w/2,entry.y+16,entry.w-10)
+   }
+ }
  function drawStage({viewport,opening=false,privateView=false,delta,cinema,playing,actors,hidden=[],moments,focus,jump,rate=1,whimsy='both',whimsySeed=0}){
    const instant=rate>=10,pace=min(6,max(1,rate))
    const walkDelta=delta*pace
@@ -749,12 +785,16 @@ export function initTower(surface,c,selector){
    const width=w-left,height=max(1,h-top-bottom)
    view=model?.enabled?model:null
    const viewKey=view?.focusedRoom
+   forgeActive=false
+   if(viewKey===2)loadForge()
    if(viewKey!==lastView){fit();flights.clear();sparks.clear();lastView=viewKey}
    const layout=view?.layout(width,height,t,delta)
    k=layout?layout.scale*zoom:min(width/1180,height/766)
    cx=left+width/2;cy=top+height/2
    if(layout&&zoom>1){
-     const limitX=max(0,(layout.width*k-width)/2),limitY=max(0,(layout.height*k-height)/2)
+     const room3D=viewKey===2&&forge
+     const limitX=room3D?width*(zoom-1)/2:max(0,(layout.width*k-width)/2)
+     const limitY=room3D?height*(zoom-1)/2:max(0,(layout.height*k-height)/2)
      panX=max(-limitX,min(limitX,panX));panY=max(-limitY,min(limitY,panY))
    }
    ox=cx+panX-(layout?.x??600)*k;oy=cy+panY-(layout?.y??380)*k
@@ -763,7 +803,7 @@ export function initTower(surface,c,selector){
    c.save()
    if(view){c.beginPath();c.rect(left,top,width,height);c.clip()}
    c.translate(ox,oy);c.scale(k,k)
-   if(view)view.structure(wallEffects)
+   if(view){if(viewKey!==2||!forge)view.structure(wallEffects)}
    else {
      box(22,0,1156,760,'#23171a')
      for(let i=0;i<4;i++)scenery(i,...rooms[i])
@@ -869,6 +909,33 @@ export function initTower(surface,c,selector){
      if(!p.route.length){crew.delete(id);continue}
      render.push({inside:p.inside,e:p.e,x:p.x,y:p.y,s:gnomeSize,moving:true,dir:p.dir})
    }
+   if(viewKey===2&&forge){
+     const occupants=[]
+     for(const e of groups[2]){
+       const p=crew.get(e.agent)
+       if(p.inside!==2||p.transit||p.start>walkTime)continue
+       const dest=p.route?.at(-1)
+       const approach=dest?min(1,Math.hypot(p.x-dest[0],p.y-dest[1])/135):0
+       occupants.push({e,slot:p.slot,approach})
+     }
+     let points
+     try{
+       points=forge.draw({width,height,angles:view.angles(),zoom,panX,panY,t,occupants})
+     }catch(error){
+       console.warn('Using the painted Forge.',error)
+       forge=undefined
+     }
+     if(points){
+       c.restore()
+       forgeActive=true
+       ox=left;oy=top;k=1
+       c.save();c.translate(left,top);c.beginPath();c.rect(0,0,width,height);c.clip()
+       paintForge(points,width,height,privateView,!left&&!bottom&&!top)
+       c.restore()
+       return
+     }
+     view.structure(wallEffects)
+   }
    const visible=view?view.actors(render):render
    if(view)for(const p of visible)view.shadow(p)
    for(const p of visible.sort((a,b)=>view?a.z-b.z:a.y-b.y)){
@@ -916,7 +983,7 @@ export function initTower(surface,c,selector){
    canvas.width=canvas.height=96
    canvas.getContext('2d').drawImage(art[10],slot%3*512,floor(slot/3)*512,512,512,0,0,96,96)
  }
- return {overview:()=>{fit();model?.open(-1)},magnify,fit,get zoom(){return zoom},controls,drawStage,paintMedal,reset(){clearCrew();clearEffects();t=walkTime=0},ready:()=>art.every(a=>a.complete!==false),valid:()=>art.every(a=>a.naturalWidth!==0)}
+ return {enterForge(){if(model?.focusedRoom===-1)model.open(2);loadForge()},overview:()=>{fit();model?.open(-1)},magnify,fit,get zoom(){return zoom},controls,drawStage,paintMedal,reset(){clearCrew();clearEffects();t=walkTime=0},ready:()=>art.every(a=>a.complete!==false),valid:()=>art.every(a=>a.naturalWidth!==0)}
 }
 
 // Use the replay's own seating rules so a jump lands on visible groups.
