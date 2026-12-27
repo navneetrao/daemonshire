@@ -95,6 +95,8 @@ test('Live settings check, apply, show the next journal event and restore defaul
     return {ok:true,json:async()=>result}
   }
   await vm.runInNewContext(src,{document,fetch,devicePixelRatio:1,window:{addEventListener:noop},performance,requestAnimationFrame:fn=>frame=fn,AbortController,setTimeout(fn){tick=fn},clearTimeout:noop})
+  assert.equal(nodes.badge.textContent,'DEMO')
+  await nodes.liveMode.onclick()
   assert.equal(nodes.badge.textContent,'LIVE')
   frame(performance.now())
   assert.match(nodes.liveNote.textContent,/Paths & feed/)

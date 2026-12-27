@@ -1,6 +1,6 @@
 # Daemonshire user guide
 
-Daemonshire displays local Codex and Claude Code sessions in a four-room clock tower. The local launcher opens in Live mode. The full tower stays in view. Click a gnome to inspect its session or use **View all** in the Journal to search the whole replay. Teal hats represent Codex and copper hats represent Claude Code.
+Daemonshire displays local Codex and Claude Code sessions in a four-room clock tower. The dashboard opens in Demo. Select Live in the local launcher for session activity. Click a gnome to inspect its session or use **View all** in the Journal to search the whole replay. Teal hats represent Codex and copper hats represent Claude Code.
 
 | Room | What sends a gnome here |
 | --- | --- |
@@ -10,6 +10,16 @@ Daemonshire displays local Codex and Claude Code sessions in a four-room clock t
 | Alchemy Lab | Commands, tests and other tool calls |
 
 Matched tool returns keep the gnome in the room associated with the original action. A dispatch counts an assistant response record. Durations, paths through the tower and couriers are illustrative. The journal retains every recognized event, including those compressed into the same playback frame.
+
+## Tower camera
+
+Press **F** or select the expand icon next to the zoom controls to fill the window. **Escape** restores the controls. If the condensed journal would crowd the tower, select **Journal** to open it.
+
+Use **+** and **−** or scroll over the tower to zoom up to 300%. Drag to pan while zoomed in, or hold **Shift** and drag to rotate. Click the zoom percentage or press **0** to fit the view again.
+
+At 100%, drag to turn or tilt the tower. Click the background of a room to focus on it. Click again or press Escape to return to the overview. The view menu switches between **3D Tower** and **2D Tower**. Selecting a view keeps the current replay position and journal. A focused room only shows the workers inside it. The four honors remain available under Report.
+
+The cutaway wraps the original artwork around angled side walls, with recessed passages and raised platforms. Try turning the Skyport to see the airship move against the distant city. The telescope, airship, clock and glass vessel use layers of the original paintings at different depths. The camera has a limited range so these layers and the painted characters stay in view. Camera transitions respect the system setting for reduced motion.
 
 ## Adaptive towers
 
@@ -48,7 +58,7 @@ The launcher uses a free loopback port. Alternatively, `npm start` serves http:/
 
 Requests and answers bring an owl to a gnome. Replies, messages and delegation send owls out. The Skyport represents the tower post when a recipient is unknown. A waiting gnome has a perched owl you can click to inspect that session. Short bursts of events share effects to keep the tower readable.
 
-The four medals on the central beam light up as you watch. Click a medal or select it under **Report** to pause on the exact event. In Demo, look for the Phoenix at 00:23.
+The four medals on the central beam light up as you watch. Click a medal or select it under **Report** to pause on the exact event. In Demo, look for the Phoenix at 00:33.
 
 | Medal | First recorded event that earns it |
 | --- | --- |
@@ -96,7 +106,7 @@ Start the local launcher and choose **Live → Paths & feed**. The first run mon
 
 Enter a folder or a single `.jsonl` file using an absolute path or a path beginning with `~/`. A provider configuration directory with a `sessions` or `projects` child also works. Select **Check paths**, then **Apply live settings**. The provider, Work Mode preference and explicit paths are saved in `~/.config/daemonshire/feeds.json` on this computer. **Restore defaults** clears both fields. Apply to save. History uses the same paths and keeps its own provider selection. Choose **Edit paths** in the calendar to change both paths and refresh the selected dates. In Demo or during a replay, **Session paths** opens the same editor without interrupting the loaded session. Manual imports stay separate.
 
-Each gnome has tinted goggles matching its journal dot and caption stripe. Each room has a permanently open passage painted into its back wall. Workers leave through one door and enter the next room through its door. Gnomes keep the same size regardless of motion and crowd size. Seeking places everyone at their stations immediately. Captions describe the last recorded action once a gnome reaches its station. **Hide names & text** in the journal suppresses filenames on the stage.
+Each gnome has tinted goggles matching its journal dot and caption stripe. Each room has a permanently open passage painted into its back wall. Workers leave through one door and enter the next room through its door. In the 3D tower, workers grow slightly as they approach the front of a room. Seeking places everyone at their stations immediately. Captions describe the last recorded action once a gnome reaches its station. **Hide names & text** in the journal suppresses filenames on the stage.
 
 Live mode needs the local launcher. It checks the selected providers for new files and complete JSONL lines about every two seconds. It starts with up to ten minutes of activity from the last 2 MiB of each recently modified file. Very long lines, earlier context and events that have not been flushed to disk may be missing. The live window holds up to 2,000 events. Each watch expires after five minutes without polling. Press Play to catch up after pausing. **Stop live** keeps the current window as a paused replay if any events arrived.
 

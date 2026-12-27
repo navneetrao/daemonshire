@@ -2,7 +2,7 @@ import {replayTour,fileGroupPeak,planTower,honors,towerStory,towerFrame,initTowe
 import {logPanel} from './activity.js'
 import {groupWorkspaceFiles,replayWarning,replayBudget,ReplayLimit,production,indexDays,dateKey,summarize,timeline,readEvents,monthRange,recentDays,dateRange} from './parse.js'
 const $=s=>document.getElementById(s),dialog=document.querySelector('dialog')
-if(matchMedia('(prefers-reduced-motion: reduce)').matches)$('whimsy').value='off'
+const reducedMotion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
 let live=null,expanded=false,savedReplay=null
 let events=[],now=0,duration=0,playing=true,lastIndex=-1,demo=true,whimsySeed=Math.random()
 const clock=t=>[Math.floor(t/60),Math.floor(t%60)].map(n=>String(n).padStart(2,'0')).join(':')
@@ -18,7 +18,72 @@ function play(p){
   playing=p;$('play').textContent=p?'Ⅱ':'▶';$('play').setAttribute('aria-label',p?'Pause':'Play')
 }
 const stage=document.querySelector('#towerCanvas')
-const tower=initTower(stage,stage.getContext('2d'))
+const tower=initTower(stage,stage.getContext('2d'),$('cameraView'))
+let fullView=false,stageInsets,previousZoom,previousCamera
+const headerBar=document.querySelector('header'),transport=document.querySelector('footer')
+function measureStage(){
+  const w=stage.clientWidth,h=stage.clientHeight
+  const active3D=$('cameraView').value!=='classic'
+  document.body.classList.toggle('cutaway',active3D)
+  $('zoomTools').hidden=!active3D
+  $('fillStage').hidden=!active3D
+  if(!active3D){stageInsets=undefined;return}
+  // Use the actual heights, including wrapped controls on narrow screens.
+  const top=fullView?0:Math.ceil(headerBar.getBoundingClientRect?.().bottom??50)
+  const bottom=fullView?0:Math.ceil(h-(transport.getBoundingClientRect?.().top??h-58))
+  const rail=Math.max(250,Math.min(w*.214,335))+w*.024+8
+  const desktop=w>960&&h>=645
+  // Never shrink the overview to make room for the condensed journal.
+  const tucked=fullView||!desktop||w-rail<(h-top-bottom)*1.52
+  document.body.classList.toggle('tucked',tucked)
+  document.body.style.setProperty('--stage-top',top+'px')
+  document.body.style.setProperty('--stage-bottom',bottom+'px')
+  const left=fullView||!desktop?0:expanded?w*.495:tucked?0:rail
+  stageInsets={left,top,bottom}
+}
+function updateCamera(){
+  if(previousCamera!==$('cameraView').value){
+    previousCamera=$('cameraView').value
+    measureStage()
+  }
+  if(previousZoom===tower.zoom)return
+  previousZoom=tower.zoom
+  $('fitTower').textContent=Math.round(100*tower.zoom)+'%'
+  $('zoomOut').disabled=tower.zoom<=1
+  $('zoomIn').disabled=tower.zoom>=3
+}
+function fillWindow(on){
+  fullView=on
+  document.body.classList.toggle('fullView',on)
+  $('leaveStage').hidden=!on
+  $('fillStage').setAttribute('aria-pressed',String(on))
+  measureStage()
+  const target=on?stage:$('fillStage')
+  target.focus?.({preventScroll:true})
+}
+$('zoomIn').onclick=()=>tower.magnify(1.25)
+$('zoomOut').onclick=()=>tower.magnify(.8)
+$('fitTower').onclick=()=>tower.fit()
+$('fillStage').onclick=()=>fillWindow(true)
+$('leaveStage').onclick=()=>fillWindow(false)
+if(typeof ResizeObserver!=='undefined'){
+  const observer=new ResizeObserver(measureStage)
+  observer.observe(headerBar);observer.observe(transport)
+}
+window.addEventListener('keydown',event=>{
+  if(document.querySelector('dialog[open]')||$('cameraView').value==='classic')return
+  if(event.key==='Escape'){
+    if(fullView)fillWindow(false)
+    else if(tower.zoom>1)tower.fit()
+    else tower.overview()
+    return
+  }
+  if(event.ctrlKey||event.metaKey||event.altKey||['SELECT','INPUT','TEXTAREA'].includes(event.target.tagName))return
+  if(event.key==='f'&&!event.repeat)fillWindow(!fullView)
+  if(event.key==='+'||event.key==='=')tower.magnify(1.25)
+  if(event.key==='-')tower.magnify(.8)
+  if(event.key==='0')tower.fit()
+})
 const currentShift=createShift()
 let story=towerStory([]),lastSequence=0,playedThrough=-1
 function revisit(index){
@@ -29,6 +94,7 @@ function resize(){
   const ratio=Math.min(devicePixelRatio,2)
   stage.width=stage.clientWidth*ratio;stage.height=stage.clientHeight*ratio
   stage.getContext('2d').setTransform(ratio,0,0,ratio,0,0)
+  measureStage()
 }
 resize();window.addEventListener('resize',resize)
 let pinned=null,seeked=false,tour=null,tourTime=null
@@ -64,6 +130,7 @@ $('monitor').onclick=()=>{
   $('monitor').textContent=expanded?'Close journal':'Journal'
   $('monitor').setAttribute('aria-pressed',String(expanded))
   activityUI.expand(expanded)
+  measureStage()
   if(expanded)document.querySelector('aside').scrollTop=0
 }
 $('pinnedEvent').onclick=()=>activityUI.open(playing,events[idx].agent)
@@ -110,7 +177,9 @@ function labelScene(){
   $('open').textContent=live?'Paths & feed':'Choose dates'
   $('sector').textContent=live&&!events.length?'LIVE  /  WAITING':demo?'CLOCK TOWER  /  DEMO':[...new Set(events.map(e=>e.src))].join(' + ').toUpperCase()
   $('stats').textContent=sessionStats()
-  $('context').textContent=demo?'Click a gnome for its journal · Click an earned medal to revisit the moment':contextText
+  $('replayInfo').hidden=demo||!!live
+  $('replayInfo').textContent=contextText
+  $('context').textContent=demo?'Click a gnome for its journal · In 3D, drag to rotate or click a room to zoom':contextText
   $('reportLabel').textContent=(live?'LIVE':demo?'DEMO':'LOCAL')+' / DAEMONSHIRE'
   $('reportHeading').textContent='Activity report'
   tower.controls(agent=>activityUI.open(playing,agent),revisit,ids=>activityUI.open(playing,ids))
@@ -748,11 +817,12 @@ function frame(ts){
   const delta=Math.max(0,Math.min(.1,(ts-prev)/1000));prev=ts
   if(!tower.ready()){requestAnimationFrame(frame);return}
   if(!tower.valid()){$('status').textContent='Tower artwork unavailable. Reopen the full package.';return}
+  updateCamera()
   const smart=tour&&$('speed').value==='fit'
   const rate=live?1:smart?10:parseFloat($('speed').value)||1
   if(live&&!events.length){
     arrangeTower([])
-    tower.drawStage({now:0,delta,cinema:false,playing,actors:[],packages:0,ending:0,jump:seeked})
+    tower.drawStage({viewport:stageInsets,now:0,delta,cinema:false,playing,actors:[],packages:0,ending:0,jump:seeked})
     seeked=false;requestAnimationFrame(frame);return
   }
   const advancing=playing&&!dialog.open&&!live
@@ -811,7 +881,7 @@ function frame(ts){
   const summary=towerSource?towerSource+' · '+plan.counts[towerSource]+' working':
     events[idx].packages.toLocaleString()+(events[idx].packages===1?' dispatch':' dispatches')
   $('counter').textContent=summary+(waiting?' · '+waiting+' awaiting input':'')
-  tower.drawStage({moments,opening:seeked&&pinned===null&&opening,privateView:!!$('privacy').checked,now,delta,cinema:false,playing,actors:plan.visible,hidden:plan.hidden,packages:events[idx].packages,ending,focus:events[idx].agent,rate,whimsy:$('whimsy').value,whimsySeed,jump:seeked})
+  tower.drawStage({viewport:stageInsets,moments,opening:seeked&&pinned===null&&opening,privateView:!!$('privacy').checked,now,delta,cinema:false,playing,actors:plan.visible,hidden:plan.hidden,packages:events[idx].packages,ending,focus:events[idx].agent,rate,whimsy:reducedMotion?'off':'both',whimsySeed,jump:seeked})
   if(live)firstLiveFrame=false
   if(ending>=1&&!finished){finished=true;showReport()}
   seeked=false

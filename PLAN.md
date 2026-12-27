@@ -27,13 +27,21 @@ For History, index events by local calendar day and stream the selected range. K
 
 Give each room five benches. Group overflow in the journal. Let waiting gnomes sleep and wake when input arrives. At ten active agents across both providers, offer separate Claude Code and Codex views.
 
-## 4. Connect playback and the journal
+## 4. Render the same activity in two tower views
+
+Offer **3D Tower** by default and **2D Tower** as the only other view. Both use the same four paintings, character sheets, worker assignments and replay clock. Switching views keeps the selected session and playback position.
+
+[web/diorama.js](web/diorama.js) projects the walls, floors, balconies and workers through a shared camera. [web/interiors.js](web/interiors.js) places parts of the paintings at different depths. The Observatory telescope stands on a stepped platform, the Skyport airship moves against the skyline, the Forge clock projects from the chimney and the Alchemy Lab vessel sits in front of its pipework. Limit rotation so the painted layers stay aligned.
+
+Fit the tower between the controls. Collapse the compact journal when it would shrink the scene. In 3D, let users focus a room by clicking its background, fill the window, zoom up to 300% and pan. Apply the same camera transform to clicks on workers, medals and grouped sessions. Respect reduced motion during camera transitions and idle animations.
+
+## 5. Connect playback and the journal
 
 [web/app.js](web/app.js) coordinates Live, History and Demo. Smart tour compresses quiet gaps and holds brief appearances. Peak activity pauses on the busiest visible crew.
 
 [web/activity.js](web/activity.js) follows a gnome’s request, actions and results up to the replay cursor. Seeking backward must hide later outcomes.
 
-## 5. Build and verify
+## 6. Build and verify
 
 The repository includes the illustrations, character sheets and rendered owl. [tools/rook.py](tools/rook.py) rebuilds the mechanical sprites in Blender. After editing web sources or artwork, rebuild the offline page and run the tests.
 
@@ -42,4 +50,10 @@ node tools/standalone.js
 npm test
 ```
 
-Verify Live with a local session, replay a parallel build in History, then open [daemonshire.html](daemonshire.html) without the server and check Demo.
+[test/diorama.test.js](test/diorama.test.js) checks projection, parallax, selection and the offline assets. Keep both camera modules in the local server and standalone bundle.
+
+Before release, check the following in the dashboard.
+
+- Verify Live with a local session and replay a parallel build in History.
+- Open [daemonshire.html](daemonshire.html) offline, pause Demo and switch between the two tower views. Confirm the timestamp and journal stay in sync.
+- Rotate in both directions, focus each room and click a gnome after zooming and panning. Check full-window mode, the narrow layout and reduced motion.

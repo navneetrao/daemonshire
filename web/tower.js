@@ -1,3 +1,4 @@
+import {createCutaway} from './diorama.js'
 // Each station has a door in its own room. Scene units stay independent of pixel density.
 export const roomNames=['Observatory','Skyport','Forge','Alchemy Lab']
 export function roomFor(e){
@@ -245,7 +246,7 @@ export function replayTour(records,duration){
  return {peak,length,sample,offset}
 }
 
-export function initTower(surface,c){
+export function initTower(surface,c,selector){
  const art=['stars.png','dock.png','forge.png','lab.png','gnomes.png','trades.png','rook.png','props.png','rest.png','brewers.png','honors.png'].map(src=>{
    const img=document.createElement('img');img.src=src;return img
  })
@@ -255,27 +256,64 @@ export function initTower(surface,c){
  // Center of the painted passage at floor level, in 560 × 350 room coordinates.
  const doors=[[452,219],[156,223],[430,217],[174,208]].map(([x,y],n)=>
    [rooms[n][0]+x,rooms[n][1]+y])
+ const model=selector?createCutaway(c,rooms,art,selector):null
+ let view=null,lastView
  const crew=new Map(),entryTimes=rooms.map(()=>0)
  let previousFrame=false,roomHits=[],walkTime=0
  function clearCrew(){crew.clear();entryTimes.fill(0);previousFrame=false}
  let t=0,ox=0,oy=0,k=1,drag,hits=[]
+ // Keep camera zoom in screen pixels. The same final transform is used
+ // by the painter, the gnomes, room selection and journal hit testing.
+ let zoom=1,panX=0,panY=0,cx=0,cy=0
+ function magnify(factor,x=cx,y=cy){
+   const next=max(1,min(3,Math.round(zoom*factor*100)/100))
+   const ratio=next/zoom
+   panX=next===1?0:panX*ratio+(x-cx)*(1-ratio)
+   panY=next===1?0:panY*ratio+(y-cy)*(1-ratio)
+   zoom=next
+ }
+ function fit(){magnify(0)}
  function medalAt(x,y){
+   if(view){
+     const i=view.badgeAt(x,y)
+     return badges[i]>=0?i:-1
+   }
    const slot=Math.round((x-522)/52)
    return abs(y-380)<23&&badges[slot]>=0&&abs(x-522-slot*52)<22?slot:-1
  }
  function controls(inspect,revisit,inspectGroup){
    const groupAt=(x,y)=>roomHits.find(r=>x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+32)
-   surface.onpointerdown=e=>{surface.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY}}
+   if(model)surface.onwheel=e=>{
+     if(!view||e.ctrlKey||e.metaKey||!e.deltaY)return
+     e.preventDefault()
+     const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?surface.clientHeight:1)
+     magnify(Math.exp(-max(-160,min(160,delta))*.002),e.clientX,e.clientY)
+   }
+   surface.onpointerdown=e=>{
+     surface.setPointerCapture(e.pointerId)
+     drag={x:e.clientX,y:e.clientY,angles:view?.angles(),pan:zoom>1&&!e.shiftKey,panX,panY}
+   }
    surface.onpointermove=e=>{
      if(!drag){
        const i=medalAt((e.clientX-ox)/k,(e.clientY-oy)/k)
        const group=groupAt((e.clientX-ox)/k,(e.clientY-oy)/k)
        surface.title=group?'Open grouped workers in the journal':i<0?'':honors[i][0]+' · Click to revisit'
-       if(surface.style)surface.style.cursor=i<0&&!group?'':'pointer'
+       if(view&&!group&&i<0){
+         const x=(e.clientX-ox)/k,y=(e.clientY-oy)/k
+         const actor=hits.some(h=>abs(h.x-x)<h.s*.4&&y>h.y-h.s&&y<h.y)
+         const room=view.pick(x,y)
+         surface.title=actor?'Inspect gnome':zoom>1?'Drag to pan · Shift-drag to rotate':room<0?'Drag to rotate':view.single?'Return to the tower':'Enter '+roomNames[room]+' · Drag to rotate'
+         if(surface.style)surface.style.cursor=actor?'pointer':'grab'
+       }else if(surface.style)surface.style.cursor=i<0&&!group?'':'pointer'
        return
      }
      const dx=e.clientX-drag.x,dy=e.clientY-drag.y
      if(Math.hypot(dx,dy)>5)drag.moved=true
+     if(drag.moved&&view&&drag.angles){
+       if(drag.pan){panX=drag.panX+dx;panY=drag.panY+dy}
+       else view.rotate(drag.angles,dx,dy)
+       flights.clear();sparks.clear()
+     }
    }
    surface.onlostpointercapture=()=>drag=null
    surface.onpointerup=e=>{
@@ -287,6 +325,10 @@ export function initTower(surface,c){
      if(slot>=0){revisit?.(badges[slot]);return}
      const who=hits.slice().reverse().find(h=>abs(h.x-x)<h.s*.4&&y>h.y-h.s&&y<h.y)
      if(who)inspect(who.id)
+     else if(view){
+       const n=view.pick(x,y)
+       if(n>=0)view.open(n)
+     }
    }
  }
  function box(x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h)}
@@ -317,7 +359,7 @@ export function initTower(surface,c){
    if(!frame)return
    badges=frame.earned
    for(const [agent,kind] of frame.effects){
-     const p=render.find(p=>p.e.agent===agent)||crew.get(agent)
+     const p=render.find(p=>p.e.agent===agent)||(!view&&crew.get(agent))
      if(!p)continue
      const n=crew.get(agent).inside
      if(['phoenix','bloom','fizzle'].includes(kind)){
@@ -328,9 +370,10 @@ export function initTower(surface,c){
      const inbound=kind==='deliver'
      const origin=[p.x,p.y-96]
      const [a,b]=rooms[n]
-     const port=[a+(n%2?70:490),b+70]
+     const port=view?view.wall(a+(n%2?70:490),b+70):[a+(n%2?70:490),b+70]
      // Unknown recipients use the tower post at the Skyport, never an invented agent.
-     const post=kind==='delegate'||kind==='send'?[rooms[1][0]+156,rooms[1][1]+112]:port
+     const post=(kind==='delegate'||kind==='send')&&!view?.single?
+       (view?view.wall(764,124):[764,124]):port
      flights.set(agent,{kind,room:n,start:t,from:inbound?port:origin,to:inbound?origin:post})
    }
  }
@@ -387,7 +430,16 @@ export function initTower(surface,c){
        emblem(3,x,cy,51*spread)
      }
    }
-   if(!badges.length)return
+   if(!badges.length||view?.single)return
+   if(view){
+     for(let i=0;i<4;i++){
+       const [x,y]=view.badge(i)
+       dot(x,y,16,'#aa6c37');dot(x,y,14.6,'#21151b')
+       if(badges[i]>=0){light(x,y,25,'#ffbf6388');emblem(i,x,y,31)}
+       else {dot(x,y,8,'#48271a');dot(x,y,4,'#b3773e')}
+     }
+     return
+   }
    // The center beam is a permanent, clickable record of this run.
    const center=600
    box(center-112,367,224,26,'#211416')
@@ -409,30 +461,7 @@ export function initTower(surface,c){
    c.save();c.translate(x,y)
    box(-6,-6,572,362,'#120e11');box(-3,-3,566,356,'#b67232');box(-2,-2,564,354,'#3d2016')
    c.drawImage(art[n],0,0,560,350)
-   if(n===2){
-     light(280,188,79+9*sin(t*8)+6*sin(t*17),'#ffad25bb')
-     for(const [angle,h] of [[t*.3,47],[t*.025+1.4,32]]){
-       c.save();c.translate(280,46);c.rotate(angle);box(-2.3,-h,4.6,h+7,'#381b0e');box(-.8,-h,1.6,h,'#ffe49e');c.restore()
-     }
-     dot(280,46,4,'#ffcf69')
-   }
-   if(n===3){
-     light(310,124,76+sin(t*3)*8,'#7bff5c68')
-     for(let i=0;i<20;i++){
-       const u=(i*.619+t*.62)%1,a=311+sin(i*34+t)*39,b=150-u*60
-       dot(a,b,1+u*3,'#abffbe66');dot(a-1,b-1,1,'#f1ffc9')
-     }
-   }
-   if(n===0){
-     const u=(t%6)/6
-     for(let i=0;i<18;i++)dot(198+132*u-i,17+67*u-i*.5,i===0?1.7:.67,'#fffbd9')
-   }
-   if(n===1)part(8,475,165,48,t*.7)
-   for(let j=0;j<28;j++){
-     const f=(j*.717+t*(n===2?.46:.09))%1
-     const a=(n===2?280:275)+(n===2?44:248)*sin(j*76)+sin(t+j)*10
-     mote(a,(n===2?204:228)-f*(n===2?100:200),.2+sin(f*PI)*(j%3*.51+.38),['#cffbff','#fff0a3','#ffd15b','#8dffca'][n])
-   }
+   wallEffects(n)
    const shade=c.createLinearGradient(0,265,0,350)
    shade.addColorStop(0,'#1c0c0500');shade.addColorStop(1,'#120808a6');box(0,265,560,85,shade)
    const edge=n===0||n===2?505:55
@@ -440,6 +469,35 @@ export function initTower(surface,c){
    if(n===0)light(edge+28,258,23,'#ffae3499')
    if(n===3)light(edge-20,276,35,'#fd479e66')
    c.restore()
+ }
+ function wallEffects(n,layer='all'){
+   if(n===2&&(layer==='all'||layer==='fire')){
+     light(280,188,79+9*sin(t*8)+6*sin(t*17),'#ffad25bb')
+   }
+   if(n===2&&(layer==='all'||layer==='clock')){
+     for(const [angle,h] of [[t*.3,47],[t*.025+1.4,32]]){
+       c.save();c.translate(280,46);c.rotate(angle);box(-2.3,-h,4.6,h+7,'#381b0e');box(-.8,-h,1.6,h,'#ffe49e');c.restore()
+     }
+     dot(280,46,4,'#ffcf69')
+   }
+   if(n===3&&(layer==='all'||layer==='glass')){
+     light(310,124,76+sin(t*3)*8,'#7bff5c68')
+     for(let i=0;i<20;i++){
+       const u=(i*.619+t*.62)%1,a=311+sin(i*34+t)*39,b=150-u*60
+       dot(a,b,1+u*3,'#abffbe66');dot(a-1,b-1,1,'#f1ffc9')
+     }
+   }
+   if(n===1&&(layer==='all'||layer==='winch'))part(8,475,165,48,t*.7)
+   if(layer!=='air'&&layer!=='all')return
+   if(n===0){
+     const u=(t%6)/6
+     for(let i=0;i<18;i++)dot(198+132*u-i,17+67*u-i*.5,i===0?1.7:.67,'#fffbd9')
+   }
+   for(let j=0;j<28;j++){
+     const f=(j*.717+t*(n===2?.46:.09))%1
+     const a=(n===2?280:275)+(n===2?44:248)*sin(j*76)+sin(t+j)*10
+     mote(a,(n===2?204:228)-f*(n===2?100:200),.2+sin(f*PI)*(j%3*.51+.38),['#cffbff','#fff0a3','#ffd15b','#8dffca'][n])
+   }
  }
  // The same pair of tinted lenses follows the worker through every pose.
  const restLenses=[
@@ -449,7 +507,7 @@ export function initTower(surface,c){
  // A per-replay seed changes the choreography on restart; within a replay,
  // beats follow the paused animation clock and never reroll frame by frame.
  function idleBeat(agent,mood,eligible,rate,seed,room){
-   if(!eligible||agent<0||mood==='off'||mood==='parade'||rate>5)return null
+   if(!eligible||agent<0||mood==='off'||rate>5)return null
    const variation=floor((Number(seed)||0)*4096)
    const solo=['hop','peek','stretch','sneeze','flutter']
    const rooms=['telescope','feather','cog','bubble']
@@ -470,19 +528,6 @@ export function initTower(surface,c){
    c.save();c.translate(x,y);c.rotate(angle)
    for(let i=0;i<8;i++){c.save();c.rotate(i*PI/4);box(-r*.16,-r*.95,r*.32,r*.3,'#e8bf72');c.restore()}
    dot(0,0,r*.78,'#d79643');dot(0,0,r*.48,'#2c1b18');dot(0,0,r*.16,'#e7bd78')
-   c.restore()
- }
- function starParade(mood,seed,rate){
-   if(mood!=='parade'||rate>5)return
-   const period=43,offset=(Number(seed)||0)*17.3,phase=(t+offset)%period
-   if(phase>3.8)return
-   const u=phase/3.8,x=44+1112*u,y=18+sin(u*PI*4)*6
-   c.save()
-   for(let i=5;i>=0;i--){
-     const q=max(0,u-i*.018),tx=44+1112*q,ty=18+sin(q*PI*4)*6
-     mote(tx,ty,2.4*(1-i/7),'#ffe29a')
-   }
-   bird(x,y,62*sin(PI*u),t*3+offset)
    c.restore()
  }
  function idleDecoration(beat,x,y,s){
@@ -598,7 +643,7 @@ export function initTower(surface,c){
    const hit=n===2&&b>.48&&b<.87
    const lens=lensColor(e.agent)
    const shade=red?'#ffa464':'#83ffef'
-   dot(x,y-1,s*.45,'#19090466',s*.087);dot(x,y,s*.3,'#11040a88',s*.048)
+   if(!view){dot(x,y-1,s*.45,'#19090466',s*.087);dot(x,y,s*.3,'#11040a88',s*.048)}
    if(focus){
      light(x,y-s*.35,s*.8,shade+'55')
      c.strokeStyle=shade;c.lineWidth=2;c.beginPath();c.ellipse(x,y,s*.46,s*.088,0,0,PI*2);c.stroke()
@@ -646,15 +691,15 @@ export function initTower(surface,c){
  function caption(p,others,privateView){
    const [a,b]=rooms[roomFor(p.e)]
    const nearest=others.reduce((d,o)=>o!==p&&!o.moving&&roomFor(o.e)===roomFor(p.e)?min(d,abs(o.x-p.x)):d,210)
-   const limit=min(nearest-6,2*min(p.x-a,a+560-p.x)-6)
+   const limit=view?min(108,nearest-4):min(nearest-6,2*min(p.x-a,a+560-p.x)-6)
    if(limit<55)return
    const lines=shortAction(p.e,privateView)
-   const size=min(16.5,max(11,11.5/k)),height=lines.length===1?size+9:size*2+10
+   const size=view?min(14,max(10,10.7/k)):min(16.5,max(11,11.5/k)),height=lines.length===1?size+9:size*2+10
    c.save()
    c.font='600 '+size+'px system-ui, sans-serif';c.textAlign='center';c.textBaseline='middle'
    const measure=v=>c.measureText?.(v)?.width??v.length*size*.56
    const width=min(limit,max(...lines.map(measure))+22)
-   const x=p.x-width/2,y=min(p.y+12,b+346-height)
+   const x=p.x-width/2,base=p.captionY??p.y,y=view?base+7:min(base+12,b+346-height)
    const hue=lensColor(p.e.agent)
    box(x,y,width,height,'#120e13ed')
    box(x,y,2.5,height,hue)
@@ -691,7 +736,7 @@ export function initTower(surface,c){
    p.x+=(tx-p.x)*v;p.y+=(ty-p.y)*v
    if(v===1){p.x=tx;p.y=ty;p.route.shift()}
  }
- function drawStage({opening=false,privateView=false,delta,cinema,playing,actors,hidden=[],moments,focus,jump,rate=1,whimsy='solo',whimsySeed=0}){
+ function drawStage({viewport,opening=false,privateView=false,delta,cinema,playing,actors,hidden=[],moments,focus,jump,rate=1,whimsy='both',whimsySeed=0}){
    const instant=rate>=10,pace=min(6,max(1,rate))
    const walkDelta=delta*pace
    if(playing)walkTime+=walkDelta
@@ -699,19 +744,34 @@ export function initTower(surface,c){
    if(playing)t+=delta
    if(jump){clearCrew();clearEffects()}
    const w=surface.clientWidth,h=surface.clientHeight,small=w<960||h<645
-   const left=small||cinema?0:document.body?.classList?.contains?.("expanded")?w*.495:max(294,min(w*.248,384)),top=small?62:78,bottom=cinema?78:small?93:122
+   const left=viewport?.left??(small||cinema?0:document.body?.classList?.contains?.("expanded")?w*.495:max(294,min(w*.248,384)))
+   const top=viewport?.top??(small?62:78),bottom=viewport?.bottom??(cinema?78:small?93:122)
    const width=w-left,height=max(1,h-top-bottom)
-   k=min(width/1180,height/766)
-   ox=left+width/2-600*k;oy=top+height/2-380*k
-   box(0,0,w,h,'#0e1018');light(left+width/2,h/2,width*.72,'#79422488')
-   c.save();c.translate(ox,oy);c.scale(k,k)
-   box(22,0,1156,760,'#23171a')
-   for(let i=0;i<4;i++)scenery(i,...rooms[i])
-   starParade(whimsy,whimsySeed,rate)
-   for(const y of [370,388]){
-     box(24,y,1152,4,'#995127');box(24,y,1152,1,'#e9bd78')
+   view=model?.enabled?model:null
+   const viewKey=view?.focusedRoom
+   if(viewKey!==lastView){fit();flights.clear();sparks.clear();lastView=viewKey}
+   const layout=view?.layout(width,height,t,delta)
+   k=layout?layout.scale*zoom:min(width/1180,height/766)
+   cx=left+width/2;cy=top+height/2
+   if(layout&&zoom>1){
+     const limitX=max(0,(layout.width*k-width)/2),limitY=max(0,(layout.height*k-height)/2)
+     panX=max(-limitX,min(limitX,panX));panY=max(-limitY,min(limitY,panY))
    }
-   for(let i=0;i<31;i++)dot(45+i*37,380,2,'#d69753')
+   ox=cx+panX-(layout?.x??600)*k;oy=cy+panY-(layout?.y??380)*k
+   if(view)view.night(w,h,left+width/2,h/2)
+   else {box(0,0,w,h,'#0e1018');light(left+width/2,h/2,width*.72,'#79422488')}
+   c.save()
+   if(view){c.beginPath();c.rect(left,top,width,height);c.clip()}
+   c.translate(ox,oy);c.scale(k,k)
+   if(view)view.structure(wallEffects)
+   else {
+     box(22,0,1156,760,'#23171a')
+     for(let i=0;i<4;i++)scenery(i,...rooms[i])
+     for(const y of [370,388]){
+       box(24,y,1152,4,'#995127');box(24,y,1152,1,'#e9bd78')
+     }
+     for(let i=0;i<31;i++)dot(45+i*37,380,2,'#d69753')
+   }
    const groups=rooms.map(()=>[]),seen=new Set(),render=[]
    roomHits=[]
    for(const [n,workers] of hidden.entries()){
@@ -721,7 +781,9 @@ export function initTower(surface,c){
      const type=workers.every(e=>e.waiting)?'waiting':workers.every(e=>e.child)?'helpers':'gnomes'
      const label='+'+workers.length+' '+(workers.length===1?type.replace(/s$/,''):type)+'  ↗'
      const w=label.length*9+22
-     roomHits.push({x:rooms[n][0]+546-w,y:rooms[n][1]+14,w,ids,label})
+     if(view&&!view.active(n))continue
+     const [x,y]=view?view.wall(rooms[n][0]+525,rooms[n][1]+17):[rooms[n][0]+546,rooms[n][1]+14]
+     roomHits.push({x:x-w,y,w,ids,label})
    }
    if(!actors.length&&!roomHits.length){
      actors=[{agent:-1,kind:'Idle',waiting:true,station:0}]
@@ -786,7 +848,7 @@ export function initTower(surface,c){
          if(!p.route.length&&p.inside!==n)p.transit=walkTime+.22
        }
        const shown=waking?{...e,waiting:false,waking:true,wakeProgress:(t-p.wake)/1.1}:e
-       render.push({e:shown,x:p.x,y:p.y,s:gnomeSize,moving,dir:p.dir})
+       render.push({inside:p.inside,e:shown,x:p.x,y:p.y,s:gnomeSize,moving,dir:p.dir})
      }
    }
    previousFrame=true
@@ -800,14 +862,16 @@ export function initTower(surface,c){
        entryTimes[level]=p.depart+.28
      }
      if(walkTime<p.depart){
-       render.push({e:p.e,x:p.x,y:p.y,s:gnomeSize,moving:false})
+       render.push({inside:p.inside,e:p.e,x:p.x,y:p.y,s:gnomeSize,moving:false})
        continue
      }
      if(playing)advance(p,walkDelta)
      if(!p.route.length){crew.delete(id);continue}
-     render.push({e:p.e,x:p.x,y:p.y,s:gnomeSize,moving:true,dir:p.dir})
+     render.push({inside:p.inside,e:p.e,x:p.x,y:p.y,s:gnomeSize,moving:true,dir:p.dir})
    }
-   for(const p of render.sort((a,b)=>a.y-b.y)){
+   const visible=view?view.actors(render):render
+   if(view)for(const p of visible)view.shadow(p)
+   for(const p of visible.sort((a,b)=>view?a.z-b.z:a.y-b.y)){
      const idle=!p.e.pending&&(p.e.waiting||p.e.age>3.2)
      const beat=idleBeat(p.e.agent,whimsy,!p.moving&&idle&&!p.e.waking,rate,whimsySeed,roomFor(p.e))
      let x=p.x,y=p.y,angle=0,stretch=1
@@ -835,9 +899,10 @@ export function initTower(surface,c){
        c.restore()
      }
    }
-   for(const p of render)if(!p.moving)caption({...p,y:p.captionY??p.y},render,privateView)
-   startEffects(moments,render)
-   courierScene(render)
+   if(view)view.foreground(prop,visible)
+   for(const p of visible)if(!p.moving)caption(p,visible,privateView)
+   startEffects(moments,visible)
+   courierScene(visible)
    for(const {x,y,w,label} of roomHits){
      box(x,y,w,32,'#d4a467')
      box(x+1,y+1,w-2,30,'#22171af5')
@@ -851,7 +916,7 @@ export function initTower(surface,c){
    canvas.width=canvas.height=96
    canvas.getContext('2d').drawImage(art[10],slot%3*512,floor(slot/3)*512,512,512,0,0,96,96)
  }
- return {controls,drawStage,paintMedal,reset(){clearCrew();clearEffects();t=walkTime=0},ready:()=>art.every(a=>a.complete!==false),valid:()=>art.every(a=>a.naturalWidth!==0)}
+ return {overview:()=>{fit();model?.open(-1)},magnify,fit,get zoom(){return zoom},controls,drawStage,paintMedal,reset(){clearCrew();clearEffects();t=walkTime=0},ready:()=>art.every(a=>a.complete!==false),valid:()=>art.every(a=>a.naturalWidth!==0)}
 }
 
 // Use the replay's own seating rules so a jump lands on visible groups.

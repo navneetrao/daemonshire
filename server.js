@@ -52,7 +52,7 @@ async function addSession(path,src,root,found,status){
   const id=randomUUID()
   found.set(id,{path,root,meta:{id,src,mtime:s.mtimeMs,size:s.size,child:dirname(path).split(sep).includes('subagents')}})
 }
-const assets=Object.fromEntries(['tower.js','stars.png','forge.png','lab.png','dock.png','gnomes.png','trades.png','rook.png','props.png','rest.png','brewers.png','honors.png'].map(name=>['/'+name,name]))
+const assets=Object.fromEntries(['tower.js','interiors.js','diorama.js','stars.png','forge.png','lab.png','dock.png','gnomes.png','trades.png','rook.png','props.png','rest.png','brewers.png','honors.png'].map(name=>['/'+name,name]))
 Object.assign(assets,{'/activity.js':'activity.js','/':'index.html','/app.js':'app.js','/parse.js':'parse.js','/style.css':'style.css'})
 return async(req,res)=>{
   const end=(n,obj)=>{res.writeHead(n,{'Content-Type':'application/json'});res.end(JSON.stringify(obj))}
