@@ -9,7 +9,7 @@ import {buildSkyport} from './skyport.js'
 import {buildAlchemy} from './alchemy.js'
 import {buildTowerShell} from './tower-shell.js'
 import {buildFoundation} from './tower-foundation.js'
-import {towerOpenings,towerSizes,towerProjection} from './tower-camera.js'
+import {towerOpenings,towerSizes,towerProjection,lowerFloor} from './tower-camera.js'
 
 const {sin,cos,PI,min,max}=Math
 const night='room-night.jpg'
@@ -278,7 +278,7 @@ export function createRoomRenderer(){
    const walkers=[]
    function walkBridge(crossings,t,layout,points){
      for(const worker of walkers)worker.root.visible=worker.shade.visible=false
-     for(const [i,{x,direction,e}] of crossings.entries()){
+     for(const [i,{x,direction,lower,e}] of crossings.entries()){
        if(!walkers[i]){
          const worker=createRoomWorker(T,0,{pose(){}})
          worker.root.scale.setScalar(.81)
@@ -288,14 +288,14 @@ export function createRoomRenderer(){
          shell.add(worker.root,worker.shade)
          walkers.push(worker)
        }
-       const worker=walkers[i],z=direction===1?-.52:-1.22
+       const worker=walkers[i],z=direction===1?-.52:-1.22,y=lower?lowerFloor+.002:.397
        worker.root.visible=worker.shade.visible=true
-       worker.root.position.set(x,.397,z)
-       worker.shade.position.set(x,.413,z)
+       worker.root.position.set(x,y,z)
+       worker.shade.position.set(x,y+.016,z)
        worker.root.rotation.y=direction*PI/2
        worker.update(t,{moving:true,stridePhase:x*direction*5.68,identity:e.agent})
-       const [u,v]=layout.project(x,.397,z)
-       const [,head]=layout.project(x,1.923,z)
+       const [u,v]=layout.project(x,y,z)
+       const [,head]=layout.project(x,y+1.526,z)
        points.push({inside:-1,moving:true,e,x:u,y:v,s:v-head})
      }
    }
@@ -320,7 +320,7 @@ export function createRoomRenderer(){
      const layout=towerProjection(options)
      const {roomSize,roomPoint}=layout
      const key=[revision,width,height,...angles,zoom,panX,panY,travel?.room,travel?.fraction,
-       ...interiors.map(room=>room.effects.revision),...crossings.map(p=>[p.e.agent,p.x]),
+       ...interiors.map(room=>room.effects.revision),...crossings.map(p=>[p.e.agent,p.x,p.direction,p.lower]),
        ...occupants.flatMap((list,n)=>list.map(p=>[n,p.slot,p.e.agent,!!p.e.waiting,!!p.e.offDuty,p.moving,p.outbound]))].join(':')
      if(lastScene===shell&&previous===key&&t>=last&&t-last<1/64){
        for(const p of points)if(p.inside>=0)p.e=occupants[p.inside].find(a=>a.slot===p.slot).e

@@ -1,5 +1,7 @@
+import {towerKeeps} from './tower-camera.js'
+
 // Each keep has its own rocky outcrop. The ravine runs all the way down
-// between them, so the bridge above stands clear of the mountain sky.
+// between them, so both crossings stand clear of the mountain sky.
 // Set the viaduct and watchtowers behind the cut face for parallax.
 export function buildFoundation({T,scene,box,mesh,cylinder,stone,group,mat,random}){
  const {PI,sin,cos}=Math
@@ -11,7 +13,7 @@ export function buildFoundation({T,scene,box,mesh,cylinder,stone,group,mat,rando
  const window=new T.MeshStandardMaterial({color:0xf6b85b,emissive:0xff9828,emissiveIntensity:1.6})
  const base=group(scene,0,0,-1.84),inner=1.81
  const boulder=new T.DodecahedronGeometry(1)
- for(const [side,edge,height] of [[-1,20.4,9.4],[1,17.2,8.4]]){
+ for(const {s:side,edge,height} of towerKeeps){
    const foot=group(base,0,-height-2.16,0)
    const width=edge+1.46-inner,bays=side<0?13:11,bayWidth=width/bays
    // The bottom plinth projects just beyond the load-bearing masonry.

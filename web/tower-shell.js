@@ -1,11 +1,13 @@
-// The forge is a deeper, wider hall. Both keeps spring from the same
-// bridge level, with a raised copper drum under the observatory.
+import {towerKeeps,lowerFloor} from './tower-camera.js'
+
+// The Forge is a wider hall. Both keeps share a floor and bridge level,
+// with a raised copper drum under the Observatory.
 export function buildTowerShell(kit) {
   const { T, scene, mat, group, mesh, box, stone, cylinder, rod, random, batch } = kit
   const { PI, sin, cos } = Math, tau=2*PI
   const { darkstone, wood, iron, copper, steel } = mat
   const shell=group(scene)
-  const keeps=[{s:-1,edge:20.4,height:9.4},{s:1,edge:17.2,height:8.4}]
+  const keeps=towerKeeps
   const vec=(...p)=>new T.Vector3(...p)
   function tint(source,hex){
     const m=source.clone()
@@ -89,6 +91,66 @@ export function buildTowerShell(kit) {
       box(g,iron,0,.66,-.456,.133,.145,.117)
     }else cylinder(g,iron,0,-.371,0,.105,.166,.131,8)
     glows.push([g,0,.237,1.227,1.679])
+  }
+
+  // Carry the outer octagonal shafts through the roof. The high light on
+  // the west is the approach beacon for the airship. The eastern light
+  // sits lower to leave the Observatory's line of sight open.
+  function beacon(cap,west){
+    const shaft=group(cap,0,.414,0)
+    const h=west?3.36:1.58
+    function course(m,y,r,b,d){
+      cylinder(shaft,m,0,y,0,r,b,d,8).rotation.y=PI/8
+    }
+    course(deep,h/2,.668,.919,h)
+    const count=west?8:4
+    for(let i=0;i<count;i++){
+      const radius=.934-.245*i/count
+      course(masonry[i%3],h*(i+.5)/count,radius-.245/count,radius,h/count-.014)
+    }
+    for(const [y,r] of [[.094,.979],[h*.52,.865],[h-.097,.788]]){
+      course(iron,y,r,r,.138)
+      course(brass,y+.061,r+.014,r+.014,.031)
+    }
+    for(let i=0;i<8;i++){
+      const a=(i+.5)*PI/4
+      line(shaft,silver,[.944*sin(a),0,.944*cos(a)],[.712*sin(a),h,.712*cos(a)],.047)
+    }
+    if(west){
+      const bay=group(shaft,0,.496,.838)
+      bay.rotation.x=-.067
+      box(bay,deep,0,1.054,-.037,.611,2.289,.109)
+      lancet(bay,0,0,.042,.483,1.949)
+      box(bay,brass,0,2.076,.062,.181,.181,.127).rotation.z=PI/4
+    }
+    // Corbelled gallery, glazed lantern, then a ribbed copper spire.
+    for(const [y,r,b,d,m] of [[.028,.896,.709,.212,limestone],[.177,.99,.889,.099,iron],
+        [.258,1.011,1.012,.071,brass],[.361,.839,.985,.134,verdigris],
+        [.476,.78,.847,.086,gold],[1.044,.572,.591,1.068,lanternGlass],
+        [1.633,.78,.721,.104,brass],[1.735,.94,.789,.117,deep],
+        [1.824,.956,.951,.066,gold],[2.053,.599,.958,.402,verdigris],
+        [2.282,.612,.625,.065,brass],[2.896,.114,.577,1.188,deep],
+        [3.522,.165,.137,.096,gold],[3.845,.009,.071,.556,brass]]){
+      course(m,h+y,r,b,d)
+    }
+    for(let i=0;i<8;i++){
+      const g=group(shaft,0,h,0)
+      g.rotation.y=(i+.5)*PI/4
+      line(g,iron,[0,.495,.659],[0,1.61,.642],.073)
+      line(g,brass,[0,.516,.714],[0,1.562,.697],.024)
+      line(g,silver,[0,1.84,.964],[0,2.283,.621],.032)
+      line(g,brass,[0,2.28,.606],[0,3.527,.119],.024)
+      const p=group(g,0,0,0)
+      p.rotation.y=PI/8
+      for(const s of [-1,1]){
+        const arch=new T.QuadraticBezierCurve3(vec(.225*s,1.08,.598),
+          vec(.221*s,1.354,.598),vec(0,1.546,.598))
+        mesh(p,new T.TubeGeometry(arch,6,.035,5),iron)
+      }
+      box(p,iron,0,.873,.597,.494,.042,.042)
+    }
+    bead(shaft,gold,0,h+3.621,0,.109)
+    glows.push([shaft,h+1.046,.762,2.965,3.615])
   }
 
   // Four metres of masonry return around both ends of the section. The
@@ -175,7 +237,6 @@ export function buildTowerShell(kit) {
 
     // The outer watchpost rises with the drum on the east. A matching
     // lamp marks the end of each deck even at oblique viewing angles.
-    const x=s*.243
     box(outside,wood,s*.891,.308,-1.873,1.888,.157,4.254,.022)
     const rise=s>0?1.1:0
     const cap=group(outside,s*.895,rise,-.262)
@@ -190,33 +251,26 @@ export function buildTowerShell(kit) {
     }
     cylinder(cap,limestone,0,.333,0,1.07,1.087,.119,8).rotation.y=PI/8
     cylinder(cap,brass,0,.398,0,1.08,1.08,.032,8).rotation.y=PI/8
-    for(const z of [-3.616,-1.963,.087]){
-      if(s<0){
-        box(cap,wood,x,.703,z,.216,.706,.222,.015)
-        for(const y of [.5,.923])box(cap,iron,x,y,z,.246,.076,.252)
-        box(cap,gold,x,1.073,z,.257,.053,.272)
-      }else{
-        cylinder(cap,iron,x,.734,z,.078,.129,.714,8)
-        for(const y of [.496,.986])cylinder(cap,silver,x,y,z,.123,.124,.043,8)
-        cylinder(cap,brass,x,1.061,z,.158,.103,.074,8)
-        if(z<0)bead(cap,gold,x,1.169,z,.085)
-      }
-    }
-    lamp(cap,x,1.503,.084,.952,false)
-    line(cap,brass,[x,.707,-3.616],[x,.707,.087],.024)
+    beacon(cap,s<0)
     if(s>0){
       box(cap,darkstone,0,-.259,-2.309,1.686,1.111,2.9)
       box(cap,limestone,0,.313,-2.309,1.878,.166,2.96)
-      line(cap,iron,[x,.973,-3.616],[x,.973,.087],.043)
-      for(let i=1;i<11;i++){
-        const z=.087-i*.337
-        cylinder(cap,iron,x,.658,z,.018,.029,.561,6)
-      }
     }
+    balustradeReturn(cap,s)
     for(const z of [-3.624,-1.684,.071]){
       line(tower,s<0?iron:wood,[s*.627,-1.436,z],[s*.992,.175,z],.11)
       box(tower,iron,s*.903,.206,z,.314,.152,.297)
     }
+  }
+  function balustradeReturn(cap,s){
+    // The side wall turns back behind the light to meet the roof coping.
+    for(let j=0;j<6;j++){
+      const z=-.968-j*.521
+      stone(cap,masonry[j%3],s*.427,.622,z,.617,.431,.52)
+      box(cap,limestone,s*.427,.853,z,.699,.096,.518)
+      if(j%2===1)cylinder(cap,iron,s*.426,1.039,z,.044,.061,.299,7)
+    }
+    line(cap,brass,[s*.426,1.181,-3.579],[s*.426,1.181,-.476],.042)
   }
 
   // Two independent sets of footings, string courses and inner piers.
@@ -224,10 +278,15 @@ export function buildTowerShell(kit) {
   for(const {s,edge,height} of keeps){
     const inner=group(shell,s*2.138,0,0)
     inner.scale.y=(height+.4)/9.4
-    box(inner,deep,0,-5.111,-1.886,.923,10.61,4.162)
+    // Leave a real passage behind the front pilaster. Both walking lanes
+    // pass through the stonework between the landing and the lower span.
+    box(inner,deep,0,-5.111,-2.969,.923,10.61,1.996)
+    box(inner,deep,0,-5.111,.098,.923,10.61,.192)
+    box(inner,deep,0,-3.622,-.982,.923,7.632,1.978)
+    box(inner,deep,0,-9.908,-.982,.923,1.016,1.978)
     for(let j=0;j<14;j++){
       stone(inner,masonryAt(),0,-9.991+j*.724,.131,.905,.719,.376)
-      for(let i=0;i<4;i++)
+      for(let i=j>=1&&j<=3?2:0;i<4;i++)
         box(inner,masonryAt(),-s*.429,-9.991+j*.724,-.447-i*1.002,.114,.716,.988)
     }
     for(const sign of [-1,1]){
@@ -238,7 +297,7 @@ export function buildTowerShell(kit) {
     for(const y of [-9.557,-8.57,-6.542,-4.728,-3.661,-.682]){
       box(inner,limestone,0,y,.169,1.021,.122,.423)
       box(inner,brass,0,y-.077,.171,.976,.041,.41)
-      box(inner,limestone,-s*.456,y,-1.895,.171,.124,4.262)
+      if(y!==-8.57)box(inner,limestone,-s*.456,y,-1.895,.171,.124,4.262)
     }
     for(const y of [-8.256,-6.229])lancet(inner,0,y,.358,.372,1.251)
     const plaque=group(inner,0,-3.331,.321)
@@ -267,9 +326,25 @@ export function buildTowerShell(kit) {
       }
     }
 
-    // The crown uses the same stepped stone drip edge, pierced lights,
-    // ribbed copper cap and gilt finial as the corner bays below.
-    const turret=group(shell,s*2.138,0,-.086)
+    // The two bridge piers rise through the upper terraces. Their lanterns
+    // follow the step up to the Observatory and frame the stair landing.
+    const lift=s===1?3.76:2.66
+    const pier=group(shell,s*2.138,.384,.056)
+    const courses=s===1?9:6
+    cylinder(pier,deep,0,lift/2,0,.522,.592,lift,8).rotation.y=PI/8
+    for(let j=0;j<courses;j++){
+      const r=.633-.072*j/courses
+      cylinder(pier,masonry[j%3],0,lift*(j+.5)/courses,0,r-.01,r,lift/courses-.01,8).rotation.y=PI/8
+    }
+    for(const y of [.143,lift-.107]){
+      cylinder(pier,limestone,0,y,0,.664,.69,.163,8).rotation.y=PI/8
+      cylinder(pier,brass,0,y+.082,0,.678,.678,.04,8).rotation.y=PI/8
+    }
+    for(const sign of [-1,1])
+      line(pier,silver,[sign*.398,.182,.44],[sign*.362,lift-.094,.403],.04)
+    lancet(pier,0,.436,.582,.329,lift-.901)
+    const turret=group(shell,s*2.138,lift,.056)
+    turret.scale.set(1.19,1,1.19)
     for(const [y,r,b,h,m] of [[.727,.361,.474,.714,masonry[1]],[1.117,.462,.379,.091,limestone],
       [1.199,.467,.469,.076,brass],[1.677,.328,.339,.887,lanternGlass],
       [2.134,.464,.468,.102,brass],[2.221,.48,.485,.066,silver],
@@ -292,20 +367,37 @@ export function buildTowerShell(kit) {
     bead(turret,gold,0,3.579,0,.094)
     glows.push([turret,1.711,.402,1.582,2.359])
   }
-  // Curved stone knees and smaller wooden braces carry the outer corners.
+  // Splayed haunches turn the roof beams down into the piers. In each
+  // corner a smaller bronze arch follows the stone ribs of the bridge.
   function brace(x,y,sign,scale){
     const g=group(shell,x,y,0)
     g.scale.set(scale,scale,1)
-    plate(g,masonry[2],[[0,0],[1.262,0],[1.208,-.098],[.832,-.159],[.534,-.288],
-      [.295,-.505],[.159,-.826],[.1,-1.189],[0,-1.26]].map(([u,v])=>[u*sign,v]),.396,-.084)
-    const path=new T.CatmullRomCurve3([vec(.073*sign,-1.16,.319),vec(.17*sign,-.622,.319),vec(.36*sign,-.328,.319),
-      vec(.719*sign,-.145,.319),vec(1.141*sign,-.075,.319)])
-    mesh(g,new T.TubeGeometry(path,10,.027,6),brass)
-    face(g,brass,.156*sign,-.16,.33,.076,.047,8)
+    const curve=(a,d)=>[sign*(3.45-(3.32-d)*cos(a)),-2.81+(2.69-d)*sin(a)]
+    for(let j=0;j<9;j++){
+      const a=(j+.008)*PI/18,b=(j+.992)*PI/18
+      const u=curve(a,0),v=curve(b,0)
+      plate(g,darkstone,[u,v,[v[0],.038],[u[0],.038]],.38,-.146)
+      plate(g,j===0||j===8?limestone:masonry[j%3],[u,v,curve(b,.21),curve(a,.21)],.554,-.24)
+    }
+    box(g,masonry[1],sign*.059,-1.359,-.026,.155,2.766,.446)
+    box(g,limestone,sign*.158,-2.8,.038,.52,.13,.638)
+    box(g,brass,sign*.158,-2.723,.048,.512,.046,.612)
+    for(const [d,m,r] of [[0,silver,.028],[.204,brass,.041]]){
+      const pts=Array.from({length:10},(_,i)=>vec(...curve(i*PI/18,d),.335))
+      mesh(g,new T.TubeGeometry(new T.CatmullRomCurve3(pts),24,r,6),m)
+    }
+    const ox=.612*sign,oy=-.492
+    face(g,deep,ox,oy,.245,.378,.066,24)
+    ring(g,brass,ox,oy,.29,.344,.034,24)
+    for(let j=0;j<4;j++){
+      const a=j*PI/2
+      ring(g,silver,ox+.154*cos(a),oy+.154*sin(a),.305,.133,.022,13)
+    }
+    bead(g,gold,ox,oy,.323,.087)
   }
   for(const {s,edge} of keeps){
-    brace(s*edge,-.4,-s,1)
-    brace(s*2.6,-.4,s,.877)
+    brace(s*edge,-.4,-s,s<0?1:.933)
+    brace(s*2.6,-.4,s,.812)
   }
 
   // Keep the gangway open at the berth. The same low bronze rail follows
@@ -412,6 +504,38 @@ export function buildTowerShell(kit) {
   for(const x of [.372,1.952])
     line(stairs,iron,[x,-.479,.363],[x,.029,.863],.056)
 
+  // A pair of open iron ribs ties the two stair turrets together above
+  // the bridge. The lantern hangs on the clock's axis with enough room
+  // beneath its chain for a porter to pass in either direction.
+  const span=group(shell,0,0,-.31)
+  function archPoint(a,r,z){
+    return vec((1.83+r)*cos(a),2.447+(1.368+r)*sin(a)+.172*cos(a),z)
+  }
+  for(const z of [-.43,.344]){
+    for(const [r,w,m] of [[0,.061,iron],[.244,.056,iron],[.298,.024,brass],[-.048,.021,gold]]){
+      const path=Array.from({length:25},(_,j)=>archPoint(PI*j/24,r,z))
+      mesh(span,new T.TubeGeometry(new T.CatmullRomCurve3(path),36,w,7),m)
+    }
+    for(let j=0;j<18;j++){
+      const a=j*PI/18,b=(j+1)*PI/18
+      rod(span,silver,archPoint(a,j%2?.244:0,z),archPoint(b,j%2?0:.244,z),.03,6)
+      if(j%2)continue
+      rod(span,iron,archPoint(a,.122,-.43),archPoint(a,.122,.344),.054,7)
+      bead(span,gold,...archPoint(a,.122,z+.042).toArray(),.066)
+    }
+  }
+  for(const s of [-1,1]){
+    const foot=group(span,s*1.7,2.456+s*.172,0)
+    box(foot,limestone,0,0,0,.38,.177,1.014,.023)
+    box(foot,brass,0,.101,0,.416,.047,1.061)
+    line(foot,iron,[s*.116,-.496,.383],[-s*.153,-.067,.383],.056)
+  }
+  face(span,deep,0,3.934,-.043,.228,.913,12)
+  ring(span,brass,0,3.934,.411,.188,.039,16)
+  bead(span,crystal,0,3.934,.434,.095)
+  line(span,iron,[0,3.861,0],[0,3.442,0],.042)
+  lamp(span,0,2.888,0,1.105,false)
+
   // The bridge springs from the inner pilasters, leaving a pointed opening
   // through to the distant mountains. Each voussoir spans the walkway depth.
   box(shell,darkstone,0,-.057,-.787,3.473,.697,2.068)
@@ -441,8 +565,44 @@ export function buildTowerShell(kit) {
     bead(shell,gold,s*1.319,-.926,.345,.065)
   }
 
-  // Independent undercrofts stop at the ravine. No hidden backing wall
-  // joins the two plinths behind the arched span.
+  // A light service walk joins the workshops at floor level. Two oak
+  // stringers and short knee braces leave the gorge visible underneath.
+  const walk=group(shell,0,lowerFloor,0)
+  for(let i=0;i<12;i++){
+    const x=(i-5.5)*.294
+    box(walk,wood,x,-.075,-.859,.289,.15,2.291,.014)
+    for(const z of [-1.783,.067])cylinder(walk,iron,x,.005,z,.023,.024,.013,6)
+  }
+  for(const z of [-1.846,.162]){
+    box(walk,wood,0,-.276,z,3.61,.267,.243,.016)
+    box(walk,iron,0,-.368,z,3.628,.062,.286)
+    box(walk,brass,0,-.183,z,3.637,.027,.263)
+    for(const sign of [-1,1]){
+      line(walk,wood,[sign*1.779,-1.31,z],[sign*.613,-.32,z],.126,4)
+      for(const u of [.637,1.505]){
+        box(walk,iron,sign*u,-.252,z,.138,.355,.305,.016)
+        face(walk,brass,sign*u,-.238,z+.162,.046,.04,8)
+      }
+    }
+    const h=z<0?.816:.612
+    for(const x of [-1.51,0,1.51]){
+      cylinder(walk,iron,x,h*.5,z,.044,.061,h,8)
+      for(const y of [.063,h-.029])cylinder(walk,brass,x,y,z,.08,.091,.067,8)
+      if(x&&z>0)lamp(walk,x,h+.309,z,.725,false)
+      else bead(walk,gold,x,h+.035,z,.054)
+    }
+    for(const s of [-1,1]){
+      const curve=new T.QuadraticBezierCurve3(vec(0,h,z),vec(.756*s,h-.309,z),vec(1.51*s,h,z))
+      mesh(walk,new T.TubeGeometry(curve,12,.027,6),brass)
+      for(let j=1;j<9;j++){
+        const link=curve.getPoint(j/9)
+        const hoop=ring(walk,iron,link.x,link.y-.026,z,.056,.013,8)
+        hoop.rotation.x=j%2?.9:.16
+      }
+    }
+  }
+
+  // The two undercrofts end on either side of the service walk.
   for(const {s,edge,height} of keeps){
     const width=edge+1.9-1.63,center=s*(1.63+width/2)
     const plinth=group(shell,0,9-height,0)

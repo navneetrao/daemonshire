@@ -158,9 +158,40 @@ test('all twenty routes reach the real world-space benches and every owl has a s
  }
 })
 
-test('the bridge connects opposite towers and a gnome can turn back without duplicating',()=>{
+function bridgeTraffic(){
  const advance=createRoomTraffic(Array.from({length:4},()=>[stationPath([[0,0,0],[0,0,1]])]))
- const step=(clock,n,options={})=>advance(Array.from({length:4},(_,i)=>n===i?[{slot:0,e:{agent:2}}]:[]),{clock,...options})
+ return (clock,n,options={})=>advance(Array.from({length:4},(_,i)=>n===i?[{slot:0,e:{agent:2}}]:[]),{clock,...options})
+}
+
+test('only transfers between the Forge and Alchemy use the lower bridge in either direction',()=>{
+ for(const [west,east,lower] of [[2,3,true],[2,0,false],[1,3,false],[1,0,false]]){
+  for(const [from,to] of [[west,east],[east,west]]){
+   const step=bridgeTraffic()
+   step(0,from)
+   const {crossings,rooms}=step(1,to)
+   assert.equal(rooms.flat().length,0)
+   assert.equal(crossings.length,1)
+   assert.equal(crossings[0].lower,lower,`bridge from ${from} to ${to}`)
+   assert.equal(step(3,to).rooms[to][0].distance,0)
+  }
+ }
+})
+
+test('walkers can choose a span in the turret but cannot switch spans mid-crossing',()=>{
+ for(const [first,next,lower] of [[3,0,true],[0,3,false]]){
+  const step=bridgeTraffic()
+  step(0,2)
+  assert.deepEqual(step(1,1).crossings,[],'still in the west turret')
+  assert.equal(step(1.08,first).crossings[0].lower,lower)
+  const midway=step(1.8,next).crossings[0]
+  assert.equal(midway.direction,1)
+  assert.equal(midway.lower,lower)
+  assert.equal(step(3,next).rooms[next][0].distance,0)
+ }
+})
+
+test('the bridge connects opposite towers and a gnome can turn back without duplicating',()=>{
+ const step=bridgeTraffic()
  step(0,2)
  const start=step(1,3)
  assert.equal(start.rooms.flat().length,0)
@@ -171,11 +202,12 @@ test('the bridge connects opposite towers and a gnome can turn back without dupl
  assert.deepEqual(step(1.82,3),midway)
  const reverse=step(2,1)
  assert.equal(reverse.crossings[0].direction,-1)
+ assert.equal(reverse.crossings[0].lower,true,'return along the same lower span')
  assert.ok(reverse.crossings[0].x<midway.crossings[0].x)
  const landed=step(3.5,1)
  assert.deepEqual(landed.crossings,[])
  assert.equal(landed.rooms[1][0].distance,0)
  step(4,1)
- assert.equal(step(5,0).crossings.length,1)
+ assert.equal(step(5,0).crossings[0].lower,false,'a new journey chooses its own span')
  assert.deepEqual(step(5.4,0,{jump:true}).crossings,[])
 })

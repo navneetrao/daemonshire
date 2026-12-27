@@ -57,7 +57,7 @@ export function createRoomTraffic(paths){
      actor.distance=Math.min(path.length,actor.distance+(outbound?-distance:distance))
      if(outbound&&actor.distance<=0){
        present.delete(id)
-       if(destination)away.set(id,{x:side(room)*end,last:clock,ready:clock+.17})
+       if(destination)away.set(id,{from:room,x:side(room)*end,last:clock,ready:clock+.17})
        continue
      }
      occupied.add(room*5+slot)
@@ -74,7 +74,12 @@ export function createRoomTraffic(paths){
      journey.x=Math.max(-end,Math.min(end,journey.x+dx))
      if(journey.x===direction*end){
        if(clock>=journey.ready)away.delete(id)
-     }else crossings.push({x:journey.x,direction,e:destination.e})
+     }else{
+       // Commit to a span on first emergence. Later changes of floor or
+       // direction use the stairs only after the walker reaches a turret.
+       journey.lower??=journey.from>=2&&destination.room>=2
+       crossings.push({x:journey.x,direction,lower:journey.lower,e:destination.e})
+     }
    }
    for(const [id,destination] of needed){
      const {room,slot}=destination

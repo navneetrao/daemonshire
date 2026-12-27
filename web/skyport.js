@@ -316,22 +316,35 @@ export function buildSkyport(kit){
   shadow(x,0,z,.72,.72)
   return p
  }
- // A stone approach with stepped shoulders, supported below by tower piers.
- for(let j=0;j<10;j++){
-  const z=2.185+j*.626,left=-5.96+max(0,j-3)*.448,right=5.64-max(0,j-1)*.536
+ // The berth is let into the roof of the Forge. The central causeway
+ // changes stone at its edges, but the roof continues to both outer walls.
+ // Carry the foreground past the lowest orbit so the camera always cuts
+ // through solid paving, including at the two ends of the bridge beam.
+ const roof=group(berth),halfRoof=9.25,front=11.262
+ const slate=mat.stone.clone()
+ slate.color.setHex(0x9aabc1)
+ box(roof,mat.darkstone,0,-1.97,(1.872+front)/2,2*halfRoof,3.69,front-1.872)
+ function pave(left,right,z,depth,shoulder){
   let x=left
   while(x<right-.03){
    let width=.86+.64*random()
    if(right-x-width<.53)width=right-x
-   stone(berth,random()<.39?mat.trim:mat.stone,x+width/2,-.204,z,width,.407,.626)
+   const m=shoulder?(random()<.72?slate:mat.stone):(random()<.39?mat.trim:mat.stone)
+   stone(roof,m,x+width/2,-.204,z,width,.407,depth)
    x+=width
   }
-  for(const edge of [left,right]){
-   stone(berth,mat.darkstone,edge,-.553,z,.51,.361,.63)
-   for(let k=0;k<5;k++)stone(berth,mat.stone,edge,-1.01-k*.59,z,.395,.58,.641)
+ }
+ for(let j=0;j<15;j++){
+  const z=2.185+j*.626
+  const left=-5.96+Math.min(6,max(0,j-3))*.448,right=5.64-Math.min(8,max(0,j-1))*.536
+  pave(-halfRoof,left,z,.626,true)
+  pave(left,right,z,.626,false)
+  pave(right,halfRoof,z,.626,true)
+  for(const s of [-1,1]){
+   stone(roof,mat.trim,s*(halfRoof-.184),.028,z,.367,.098,.624)
+   if(j%2===0)stone(roof,mat.darkstone,s*(halfRoof-.11),-.336,z,.294,.495,1.244)
   }
  }
- box(berth,mat.darkstone,0,-1.91,3.263,9.96,2.99,2.9)
  // The old wind rose is set into the stone approach. The eight broad points
  // share the ship's crest, with short bronze half-winds between them.
  const compass=group(berth,-.491,.009,4.889)
@@ -374,6 +387,16 @@ export function buildSkyport(kit){
   [-7.23,5.69],[-7.23,5.69],[-7.23,5.69],[-7.23,5.69],[-6.95,5.69],[-6.37,5.69],[-6.19,5.69]]
  for(let row=0;row<edgeRow.length;row++){
   const [lo,hi]=edgeRow[row],z=-2.039+row*.34
+  // Splayed corners run out to the mooring platforms on either side of
+  // the timber inset. Keep the airship's boarding edge open at the back.
+  const edge=halfRoof-.105*max(0,9-row)-.193*max(0,5-row)
+  for(const [a,b] of [[-edge,lo],[hi,edge]]){
+   const center=(a+b)/2
+   box(roof,mat.darkstone,center,-.985,z,b-a,1.72,.34)
+   stone(roof,slate,center,-.208,z,b-a,.396,.34)
+   const seam=b<0?b:a
+   box(roof,brass,seam,.001,z,.045,.024,.339)
+  }
   let x=lo
   while(x<hi-.03){
    let w=2.15+random()*1.96
@@ -396,12 +419,12 @@ export function buildSkyport(kit){
   moor.push([x,.81,z])
   if(x< -6||x>3)lamp(p,0,1.08,0,true)
  }
- for(const points of [[[-6.97,-.92],[-6.97,.73],[-6.11,1.61],[-5.84,3.13],[-5.26,4.98],[-4.37,6.25]],
-   [[5.48,1.68],[5.41,2.79],[4.45,4.14],[3.34,5.416],[2.356,6.664]]]){
+ for(const points of [[[-7.44,-1.36],[-8.02,-.298],[-8.61,.983],[-8.76,2.59],[-8.76,4.32],[-8.76,6.15]],
+   [[5.82,-1.846],[7.19,-1.723],[8.04,-.263],[8.61,1.184],[8.76,2.71],[8.76,4.63],[8.76,6.51]]]){
   let previous
   for(const [j,[x,z]] of points.entries()){
    const p=post(x,z,.962)
-   if(j===1&&x>0||j===4)lamp(p,0,1.034,0,j===4)
+   if(j===1||j===4)lamp(p,0,1.034,0,j===4)
    if(previous)for(const h of [.39,.8])drape(berth,hemp,[previous[0],h,previous[1]],[x,h,z],.119,.038)
    previous=[x,z]
   }
@@ -482,6 +505,14 @@ export function buildSkyport(kit){
  for(const a of [[-6.222,.356,1.01],[-6.148,-.746,.726],[2.24,3.512,.819],[4.778,1.94,.72],[-3.323,4.442,.86]])cask(...a)
  coil(-2.658,.002,.479,.484,6);coil(2.7,0,1.349,.39,5);coil(-3.35,.977,4.43,.246,3)
  coil(1.95,0,-1.237,.361,5)
+ // Keep cargo on the shoulders outside the marked route to the compass.
+ for(const [x,z,yaw] of [[-7.41,1.756,.184],[6.15,1.74,-.19],[6.878,1.02,.103]]){
+  crate(berth,x,0,z,.91,yaw)
+  shadow(x,0,z,1.86,1.64)
+ }
+ cask(-6.988,2.88,.785)
+ cask(5.56,2.775,.871)
+ coil(5.556,.985,2.782,.242,3)
  // The crane's triangulated oak jib carries the moving block over open sky.
  const crane=group(berth,4.77,0,.194)
  crane.rotation.y=.38
@@ -532,13 +563,6 @@ export function buildSkyport(kit){
   [.642,0,-.723,.991],[-3.712,0,2.859,-1.124]]
  // The gangway moves with the airship. Porters come from the tower along
  // the fixed stone causeway, splitting around the compass and capstan.
- // Continue the paving until even a tall hood is outside the camera frame.
- for(let j=10;j<15;j++){
-  const z=2.185+j*.626
-  for(let k=0;k<4;k++)
-   stone(berth,mat.stone,-2.765+k*1.142,-.204,z,1.14,.407,.626)
-  box(berth,mat.darkstone,-1.052,-.886,z,4.41,.981,.626)
- }
  const east=[[-.32,0,10.91],[.18,0,6.412],[.418,.032,5.385],[.472,.032,4.431],[.463,0,3.636]]
  const west=[[-1.41,0,10.91],[-1.35,0,6.421],[-1.612,.032,5.398],[-1.774,.032,4.673],[-2.001,0,3.921]]
  const routes=[
