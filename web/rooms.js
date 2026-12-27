@@ -283,6 +283,9 @@ export function createRoomRenderer(lensColor=()=>undefined){
    const tick=buildTowerShell(kit)
    buildFoundation(kit)
    batchForge(T,shell)
+   canvas.addEventListener('webglcontextrestored',()=>{
+     for(const light of shell.children)if(light.castShadow&&light.shadow)light.shadow.needsUpdate=true
+   })
 
    // Pool rigs by lane position. A crossing occupies the bridge only,
    // so a walker is never rendered simultaneously in either cutaway.
@@ -292,6 +295,7 @@ export function createRoomRenderer(lensColor=()=>undefined){
      for(const [i,{x,direction,lower,e,turn=0}] of crossings.entries()){
        if(!walkers[i]){
          const worker=createRoomWorker(T,0,{...costume,pose(){}})
+         worker.root.traverse(o=>{if(o.isMesh)o.castShadow=false})
          worker.root.scale.setScalar(.81)
          worker.shade=new T.Mesh(patch,shade)
          worker.shade.rotation.x=-PI/2

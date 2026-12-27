@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from '../web/three.module.min.js'
-import {towerOpenings,towerSizes,towerProjection,lowerFloor} from '../web/tower-camera.js'
+import {towerOpenings,towerSizes,towerProjection,towerKeeps,lowerFloor} from '../web/tower-camera.js'
 import {buildTowerShell} from '../web/tower-shell.js'
 import {buildFoundation} from '../web/tower-foundation.js'
 import {buildSkyport} from '../web/skyport.js'
@@ -160,7 +160,7 @@ test('travel starts at the current overview and ends with the selected room fill
  }
 })
 
-test('batched masonry leaves the four rooms open and the central clock still runs and seeks',()=>{
+test('batched masonry leaves the four rooms open and the central clock still runs and seeks',async t=>{
  const scene=new T.Scene()
  const maps=Object.fromEntries(['stone','floor','metal','wood','vista'].map(k=>[k,new T.Texture()]))
  const kit=forgeKit(T,scene,maps)
@@ -171,21 +171,67 @@ test('batched masonry leaves the four rooms open and the central clock still run
  buildFoundation(forgeKit(T,foundation,maps))
  batchForge(T,foundation)
  foundation.updateMatrixWorld(true)
- const solid=[],supports=[],hands=[]
+ const solid=[],supports=[],hands=[],moving=[]
  foundation.traverseVisible(o=>{
   if(o.isMesh&&!o.material.transparent)supports.push(o)
  })
  scene.traverseVisible(o=>{
   if(o.isMesh&&!o.material.transparent)solid.push(o)
   if(o.userData.dynamic){
+   moving.push(o)
    const {x,y}=o.getWorldPosition(new T.Vector3())
    if(Math.hypot(x,y)<.001&&o.getObjectByProperty('isMesh',true))hands.push(o)
   }
  })
- function blocked(x,y,meshes=solid){
+ function front(x,y,meshes=solid){
   const ray=new T.Raycaster(new T.Vector3(x,y,3),new T.Vector3(0,0,-1))
-  return ray.intersectObjects(meshes,false).length>0
+  return ray.intersectObjects(meshes,false)[0]
  }
+ const blocked=(x,y,meshes)=>!!front(x,y,meshes)
+ await t.test('the turret and bridge panes sit behind the stone reveals and metal mullions',()=>{
+  for(const {s,edge} of towerKeeps){
+   for(const [x,y,pane,jamb] of [[s*(edge+.895),-7,.12,.29],[s*2.138,1.66,.07,.18]]){
+    const bar=front(x,y)
+    for(const side of [-1,1]){
+     const glass=front(x+side*pane,y),stone=front(x+side*jamb,y)
+     assert.ok(glass&&stone&&bar,'window in the built facade')
+     assert.ok(glass.object.material.emissive.getHex()>0&&!glass.object.castShadow,'visible lit pane')
+     assert.ok(glass.uv.x>0&&glass.uv.x<1&&glass.uv.y>0&&glass.uv.y<1,'local glass coordinates')
+     assert.ok(bar.point.z>glass.point.z+.02,'mullion in front of the glass')
+     assert.ok(stone.point.z>glass.point.z+.07,'deep stone reveal')
+     assert.ok(stone.object.castShadow&&stone.object.receiveShadow,'shadowed masonry')
+    }
+   }
+  }
+ })
+ await t.test('the moon caches static shadows without the moving clock',()=>{
+  const moon=scene.children.find(o=>o.isDirectionalLight&&o.castShadow)
+  assert.ok(moon&&moon.shadow.needsUpdate,'initial shadow pass requested')
+  assert.equal(moon.shadow.autoUpdate,false)
+  for(const part of moving)part.traverse(o=>{
+   if(o.isMesh)assert.equal(o.castShadow,false,'no frozen silhouettes of hands or gears')
+  })
+  moon.shadow.needsUpdate=false // Simulate the renderer consuming the first pass.
+  tick(2)
+  assert.equal(moon.shadow.needsUpdate,false,'animation reuses the map')
+ })
+ await t.test('the medal hit targets stay on the raised centers of the four sculpted rosettes',()=>{
+  const ray=new T.Raycaster()
+  const mounts=[-3.2,-1.9,1.9,3.2].map(x=>{
+   const hub=front(x,0),petal=front(x,.185),back=front(x+.075,.185)
+   assert.ok(hub&&petal&&back&&hub.point.z>petal.point.z&&petal.point.z>back.point.z+.035,
+     'raised hub and folded petal over a recessed plate')
+   return hub.point
+  })
+  for(const view of views){
+   const {layout,camera}=cameraFor(view)
+   for(const [i,[u,v]] of layout.medals.entries()){
+    ray.setFromCamera(new T.Vector2(2*u/view.width-1,1-2*v/view.height),camera)
+    const [hit]=ray.intersectObjects(solid,false)
+    assert.ok(hit&&hit.point.distanceTo(mounts[i])<.05,'projected center lands on its metal hub')
+   }
+  }
+ })
  for(const [i,[x,y]] of towerOpenings.entries()){
   const [w,h]=towerSizes[i]
   for(const dx of [-.39,0,.39])assert.equal(blocked(x+w*dx,y),false,'clear opening '+i)
@@ -218,6 +264,10 @@ test('batched masonry leaves the four rooms open and the central clock still run
  // open passages along each walking lane, from boots to hat.
  assert.equal(lowerFloor,towerOpenings[2][1]-towerSizes[2][1]/2)
  for(const z of [-.52,-1.22]){
+  for(const y of [.46,1.3,2.15]){
+   const path=new T.Raycaster(new T.Vector3(-1.6,y,z),new T.Vector3(1,0,0),0,3.2)
+   assert.equal(path.intersectObjects(solid,false).length,0,'clear between the clock bridge piers')
+  }
   for(const x of [-1.58,-.147,.147,1.58]){
    const down=new T.Raycaster(new T.Vector3(x,lowerFloor+1,z),new T.Vector3(0,-1,0),0,1.1)
    const deck=down.intersectObjects(solid,false)[0]

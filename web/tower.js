@@ -808,9 +808,8 @@ export function initTower(surface,c,selector,loadRenderer=typeof WebGL2Rendering
    if(overview&&badges.length){
      const r=overview.radius
      for(const [i,[x,y]] of overview.medals.entries()){
-       dot(x,y,r,'#aa6c37');dot(x,y,.91*r,'#21151b')
-       if(badges[i]>=0){light(x,y,1.56*r,'#ffbf6388');emblem(i,x,y,1.94*r)}
-       else {dot(x,y,.5*r,'#48271a');dot(x,y,.25*r,'#b3773e')}
+       // The bronze sockets are part of the bridge. Add only earned honors.
+       if(badges[i]>=0){light(x,y,1.56*r,'#ffbf6366');emblem(i,x,y,1.94*r)}
      }
    }
    for(const {x,y,s,e,inside,bird,moving} of points){

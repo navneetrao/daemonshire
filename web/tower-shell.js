@@ -14,18 +14,73 @@ export function buildTowerShell(kit) {
     m.color.set(hex)
     return m
   }
-  const masonry=[tint(mat.stone,0xced4e2),tint(mat.stone,0xa4b6d1),tint(mat.stone,0xabb0b9)]
-  const limestone=tint(mat.trim,0xf7f2e1)
-  const verdigris=tint(mat.copper,0x67b6ae), deep=tint(mat.iron,0x162338)
+  const masonry=[tint(mat.stone,0xe5dbcd),tint(mat.stone,0xb8bbc6),tint(mat.stone,0xc1bdba)]
+  const limestone=tint(mat.trim,0xf6dec1)
+  const verdigris=tint(mat.copper,0x539a8d), deep=tint(mat.iron,0x27313e)
+  const mortar=tint(mat.darkstone,0x474043)
   const brass=mat.brass.clone(),gold=mat.gold.clone(),silver=mat.steel.clone()
   brass.color.multiplyScalar(1.41)
   gold.color.multiplyScalar(1.32)
-  silver.color.set(0xc6d8fa).multiplyScalar(1.94)
-  silver.metalness=.46;silver.roughness=.47
-  silver.emissive.set(0x263247);silver.emissiveIntensity=.48
+  silver.color.set(0xc4c0b1).multiplyScalar(1.69)
+  silver.metalness=.61;silver.roughness=.51
+  // Worn seams expose the bronze beneath the green oxide. Keep the
+  // grain and roughness of the same wrought metal used in the workshops.
+  verdigris.metalness=.47
+  verdigris.roughness=.72
+  verdigris.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      vec2 st=vMapUv;
+      float wear=texture2D(map,st*2.76+vec2(.73,.28)).g;
+      float stain=smoothstep(.09,.29,wear+.045*sin(72.*st.x+4.*sin(18.*st.y)));
+      diffuseColor.rgb=mix(diffuseColor.rgb*vec3(.92,1.51,1.42),vec3(.31,.121,.037),stain*.57);
+    `)
+  }
   const dial=new T.MeshStandardMaterial({color:0x0b203a,roughness:.42,metalness:.49})
   const light=(c,power)=>new T.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:power})
-  const amber=light(0xff8527,2.07), lanternGlass=light(0xffa02f,4.35), crystal=light(0x75d6ff,2.05)
+  const amber=light(0xff8527,1.56),crystal=light(0x75d6ff,1.74)
+  // Hand-blown panes have a dim, smoky edge and a bright interior light.
+  // The hot core falls away around the sides of each lantern, while the
+  // leading remains attached to the actual glass when the view rotates.
+  function glazing(beacon){
+    const m=new T.MeshStandardMaterial({name:beacon?'Beacon glass':'Leadlight',
+      color:0x57311b,roughness:.19,metalness:.12,emissive:0xffffff})
+    m.customProgramCacheKey=()=>beacon?'turret-lens':'turret-glass'
+    m.onBeforeCompile=shader=>{
+      shader.vertexShader='varying vec2 paneUV;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\n paneUV=uv;')
+      shader.fragmentShader='varying vec2 paneUV;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+        vec2 p=paneUV;
+        float tilt=dot(normal,vec3(0.,0.,1.));
+        float seed=fract(sin(dot(floor(p*vec2(38.,61.)),vec2(17.53,23.47)))*951.41);
+        float wavy=sin(22.*p.y+1.8*sin(p.x*38.))*.016+seed*.035;
+        float heat,shade,leading;
+        ${beacon?`
+          float flank=pow(max(tilt,0.),4.);
+          float stripe=abs(fract(p.x*8.)-.5);
+          float height=p.y-.462+wavy;
+          heat=(.26+.74*flank)*exp(-height*height*14.);
+          shade=(.12+.88*smoothstep(.0,.26,min(p.y,1.-p.y)))*(.32+.68*flank);
+          leading=.7+.3*smoothstep(.0,.19,.5-stripe);
+        `:`
+          vec2 b=p-vec2(.48,.356);
+          heat=exp(-dot(b*b,vec2(6.5,9.2)))*(1.+wavy);
+          shade=.1+.9*smoothstep(.006,.19,min(min(p.x,1.-p.x),min(p.y,(1.-p.y)*.91)));
+          vec2 d=vec2(p.x+p.y*3.88,p.x-p.y*3.88);
+          vec2 lattice=abs(fract(d)-.5);
+          vec2 aa=max(fwidth(d),vec2(.01));
+          vec2 wire=1.-smoothstep(vec2(.003),aa*.65+.032,lattice);
+          leading=1.-.72*max(wire.x,wire.y)*(1.-smoothstep(.15,.64,aa.x));
+          heat*=.77+.19*fract(sin(dot(floor(d+.5),vec2(7.,43.)))*174.36);
+        `}
+        vec3 amberLight=vec3(.32,.048,.009)+heat*vec3(3.7,1.06,.13)
+          +pow(max(0.,heat),3.)*vec3(4.2,2.1,.76);
+        totalEmissiveRadiance*=amberLight*shade*leading*(.93+2.7*wavy);
+      `)
+    }
+    return m
+  }
+  const lanternGlass=glazing(true),windowGlass=glazing(false)
   const glows=[]
   const masonryAt=()=>masonry[Math.floor(random()*3)]
   const round=new T.SphereGeometry(1,8,5)
@@ -49,108 +104,297 @@ export function buildTowerShell(kit) {
     const f=new T.Shape(points.map(a=>new T.Vector2(...a)))
     return mesh(p,new T.ExtrudeGeometry(f,{depth,bevelEnabled:false}),m,0,0,z)
   }
-  // Each window has a deep reveal, a separate pointed glass surface and
-  // a forked metal mullion, so the silhouette holds on the turning facade.
+  // Form the arch out of a solid reveal, a chamfered inner lining and a
+  // setback glazed opening. Small basement windows share the same profile.
   function lancet(p,x,y,z,width,height,lit=true){
     const s=group(p,x,y,z)
-    function leaf(m,w,h,t){
-      const a=w*.5,b=h*.71
-      const path=new T.Shape()
-      path.moveTo(-a,0);path.lineTo(a,0);path.lineTo(a,b)
-      path.quadraticCurveTo(a,h*.873,0,h)
-      path.quadraticCurveTo(-a,h*.873,-a,b)
+    const depth=Math.min(.119,width*.264)
+    function profile(path,scale){
+      const a=width*scale*.5,base=(1-scale)*width*.27
+      const crown=height-(1-scale)*width*.81,b=height*.687
+      path.moveTo(-a,base);path.lineTo(a,base);path.lineTo(a,b)
+      path.quadraticCurveTo(a,b+(crown-b)*.55,0,crown)
+      path.quadraticCurveTo(-a,b+(crown-b)*.55,-a,b)
       path.closePath()
-      mesh(s,new T.ShapeGeometry(path,5),m,0,(height-h)*.35,t)
+      return path
     }
-    leaf(limestone,width,height,0)
-    leaf(deep,width*.846,height*.936,.012)
-    leaf(lit?amber:dial,width*.596,height*.819,.024)
-    if(lit)glows.push([s,height*.466,.191,width*2.73,height*1.558])
-    const k=width*.042,u=height*.628
-    box(s,iron,0,u/2,.037,k,u,.034)
-    box(s,iron,0,height*.369,.037,width*.613,k,.034)
-    for(const sign of [-1,1])line(s,iron,[0,u,.036],[sign*width*.257,height*.734,.036],k*.47,5)
-    box(s,limestone,0,.015,.038,width*1.093,height*.062,.142)
-    box(s,brass,0,height*.061,.083,width*.951,.022,.062)
+    function frame(m,outer,inner,t,d){
+      const border=profile(new T.Shape(),outer)
+      border.holes.push(profile(new T.Path(),inner))
+      const relief=new T.ExtrudeGeometry(border,{depth:d,curveSegments:6,bevelEnabled:true,
+        bevelSize:width*.014,bevelThickness:width*.022,bevelSegments:1})
+      mesh(s,relief,m,0,0,t)
+    }
+    frame(limestone,1.045,.777,0,depth)
+    frame(iron,.805,.659,.001,depth*.64)
+    frame(brass,.708,.635,.014,depth*.43)
+    const pane=new T.ShapeGeometry(profile(new T.Shape(),.68),7)
+    const {position,uv}=pane.attributes
+    for(let i=0;i<position.count;i++){
+      uv.setXY(i,position.getX(i)/(.68*width)+.5,(position.getY(i)-.0864*width)/(height-.3456*width))
+    }
+    mesh(s,pane,lit?windowGlass:dial,0,0,.012)
+    if(lit)glows.push([s,height*.418,depth+.057,width*2.39,height*1.291])
+    const k=width*.039,u=height*.609
+    box(s,iron,0,u/2,.036,k,u,.03)
+    for(const sign of [-1,1]){
+      line(s,iron,[0,u,.036],[sign*width*.286,height*.73,.036],k*.51,5)
+      box(s,brass,sign*.421*width,height*.355,depth+.006,k*.55,height*.61,.019)
+    }
+    box(s,iron,0,height*.328,.036,width*.648,k,.03)
+    if(height>1){
+      box(s,brass,0,u,.055,width*.121,width*.121,.038).rotation.z=PI/4
+      bead(s,gold,0,u,.081,width*.048)
+      box(s,iron,0,height*.143,.036,width*.648,k*.78,.028)
+    }
+    box(s,limestone,0,.015,.052,width*1.126,width*.167,depth*1.84,.013)
+    box(s,brass,0,width*.099,depth+.018,width*.961,.019,.059)
   }
-  function lamp(p,x,y,z,scale=1,wall=true){
+  function lamp(p,x,y,z,scale=1,mount='wall'){
     const g=group(p,x,y,z)
     g.scale.setScalar(scale)
-    for(const [h,r,b,d,m] of [[-.36,.113,.027,.122,brass],[-.277,.192,.113,.079,iron],
-      [-.218,.184,.184,.045,gold],[0,.149,.149,.414,lanternGlass],[.219,.183,.183,.049,brass],
-      [.331,.042,.222,.171,iron],[.442,.051,.054,.069,gold]]){
-      cylinder(g,m,0,h,0,r,b,d,6)
+    for(const [h,r,b,d,m] of [[-.303,.172,.078,.113,verdigris],[-.234,.196,.179,.042,iron],
+      [-.207,.191,.186,.023,gold],[0,.16,.145,.414,lanternGlass],[.216,.188,.188,.038,brass],
+      [.254,.216,.228,.037,iron],[.311,.092,.218,.089,verdigris],[.375,.046,.095,.065,brass],
+      [.428,.053,.053,.057,gold]]){
+      cylinder(g,m,0,h,0,r,b,d,8).rotation.y=PI/8
     }
-    for(let j=0;j<6;j++) {
-      const a=j*PI/3
-      cylinder(g,iron,.158*sin(a),0,.158*cos(a),.015,.015,.43,5)
+    for(let j=0;j<8;j++){
+      const a=(j+.5)*PI/4
+      line(g,iron,[.149*sin(a),-.211,.149*cos(a)],[.166*sin(a),.211,.166*cos(a)],.013,5)
+      line(g,brass,[.22*sin(a),.266,.22*cos(a)],[.087*sin(a),.363,.087*cos(a)],.009,4)
+    }
+    if(mount==='post')cylinder(g,iron,0,-.384,0,.078,.139,.137,8)
+    else{
+      bead(g,brass,0,-.37,0,.059)
+      cylinder(g,gold,0,-.437,0,.042,.003,.091,7)
     }
     ring(g,brass,0,.526,0,.063,.016,12)
-    if(wall){
+    if(mount==='wall'){
       line(g,iron,[0,.586,0],[0,.671,-.455],.029)
       box(g,iron,0,.66,-.456,.133,.145,.117)
-    }else cylinder(g,iron,0,-.371,0,.105,.166,.131,8)
+    }
     glows.push([g,0,.237,1.227,1.679])
+  }
+
+  // Cladding is cut in metres, with the texture following the actual width
+  // of each block or sheet. Keep the corners sharp at a folded metal seam.
+  const patina=[tint(mat.copper,0x38707a),tint(mat.copper,0x335469)]
+  for(const finish of patina){
+    finish.metalness=.58
+    finish.roughness=.66
+    finish.onBeforeCompile=verdigris.onBeforeCompile
+  }
+  const apothem=cos(PI/8), halfBay=sin(PI/8)
+  function cladding(p) {
+    const tiles=new Map()
+    function quad(m,a,b,c,d,u,v){
+      if(!tiles.has(m))tiles.set(m,{pos:[],uv:[],index:[]})
+      const {pos,uv,index}=tiles.get(m),k=pos.length/3
+      const width=a.distanceTo(b)*.84,height=a.distanceTo(d)*.84
+      for(const point of [a,b,c,d])pos.push(point.x,point.y,point.z)
+      uv.push(u,v,u+width,v,u+width,v+height,u,v+height)
+      index.push(k,k+1,k+2,k,k+2,k+3)
+    }
+    function finish(){
+      for(const [m,{pos,uv,index}] of tiles){
+        const g=new T.BufferGeometry()
+        g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+        g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+        g.setIndex(index);g.computeVertexNormals()
+        mesh(p,g,m)
+      }
+    }
+    return {quad,finish}
+  }
+  function beaconBand(p,m,y,b,r,h){
+    const band=cylinder(p,m,0,y,0,r,b,h,8)
+    band.rotation.y=PI/8
+    band.geometry.userData.mapped=true
+    const {uv,position,normal}=band.geometry.attributes
+    for(let j=0;j<uv.count;j++){
+      if(Math.abs(normal.getY(j))>.95)uv.setXY(j,position.getX(j)*.74,position.getZ(j)*.74)
+      else uv.setXY(j,uv.getX(j)*8*(r+b)*halfBay*.74,y*.74+position.getY(j)*.74)
+    }
+  }
+  // Each ashlar has a slightly irregular chamfer, with recessed mortar
+  // exposed at both the bed joints and the eight corners of the shaft.
+  function hewnDrum(p,lo,hi,foot,top,rows){
+    const {quad,finish}=cladding(p)
+    const dr=(top-foot)/(hi-lo),step=(hi-lo)/rows
+    beaconBand(p,mortar,(lo+hi)/2,foot-.026,top-.026,hi-lo)
+    for(let j=0;j<rows;j++)for(let i=0;i<8;i++){
+      const a=i*PI/4, y0=lo+j*step+.005, y1=y0+step-.01
+      const seed=i*7+j*13.6, m=masonry[(i*2+j)%3]
+      const u=.33*sin(seed),v=.79*cos(seed+.7)
+      function corner(k,inset){
+        const s=k===0||k===3?-1:1
+        const lip=inset ? .022+.009*sin(5*k+seed):0
+        const y=k<2?y0+lip:y1-lip
+        const r=foot+(y-lo)*dr
+        const x=s*(r*halfBay-.004-lip),z=r*apothem+(inset ? .005*sin(seed+k*3):-.026)
+        return vec(x*cos(a)+z*sin(a),y,z*cos(a)-x*sin(a))
+      }
+      const rim=[0,1,2,3].map(k=>corner(k,false))
+      const face=[0,1,2,3].map(k=>corner(k,true))
+      quad(m,...face,u,v)
+      for(let k=0;k<4;k++){
+        const n=(k+1)%4
+        quad(m,rim[k],rim[n],face[n],face[k],u+k*.1,v)
+      }
+    }
+    finish()
+  }
+
+  // A bell-shaped roof built in overlapping courses. Break the joints
+  // between rows and fold the lip of each sheet over the course below.
+  function copperSpire(p,y,rise,radius){
+    const {quad,finish}=cladding(p)
+    const rows=radius>.7?9:7
+    const radiusAt=t=>radius*(.101+.886*(1-t)**1.73)
+    const lip=.022*radius,slit=.004*radius
+    for(let j=0;j<rows;j++){
+      const a=j/rows,b=(j+1)/rows
+      const base=y+rise*a,top=y+rise*b
+      const r=radiusAt(a),s=radiusAt(b)
+      beaconBand(p,deep,(base+top)/2,r-.006,s-.006,top-base)
+      const split=j<rows*.34?3:j<rows*.7?2:1
+      for(let i=0;i<8;i++){
+        const angle=i*PI/4
+        const point=(u,h,r,d)=>vec(u*halfBay*r+d,h,r*apothem)
+          .applyAxisAngle(upAxis,angle)
+        const stagger=j%2&&split>1 ? .5 : 0
+        for(let k=0;k<split+stagger;k++){
+          const lo=2*Math.max(0,(k-stagger)/split)-1
+          const hi=2*Math.min(1,(k+1-stagger)/split)-1
+          const seed=i*8.341+j*73.56+k*6.08,u=sin(seed),v=cos(seed)
+          const d=lip*(1+.16*u)
+          const m=j<2&&v>.38?verdigris:patina[v+.3-j/rows>0?0:1]
+          const left=point(lo,base-d*.4,r+d,slit),right=point(hi,base-d*.4,r+d,-slit)
+          quad(m,left,right,point(hi,top,s+.008,-slit),point(lo,top,s+.008,slit),u,v)
+          quad(iron,point(lo,base-d*.55,r-.008,slit),point(hi,base-d*.55,r-.008,-slit),
+            right,left,u,v+.3)
+        }
+      }
+    }
+    finish()
+    // Raised standing seams turn over the eaves into brass drip points.
+    for(let i=0;i<8;i++){
+      const a=(i+.5)*PI/4
+      const path=Array.from({length:rows+1},(_,j)=>{
+        const t=j/rows,r=radiusAt(t)+.011*radius
+        return vec(r*sin(a),y+rise*t,r*cos(a))
+      })
+      const seam=new T.CatmullRomCurve3(path)
+      mesh(p,new T.TubeGeometry(seam,rows+3,.021*radius,5),i%2?brass:copper)
+      const bottom=path[0]
+      cylinder(p,brass,bottom.x,y-.04*radius,bottom.z,.041*radius,.012*radius,.112*radius,6)
+    }
+  }
+  const upAxis=vec(0,1,0)
+
+  // Both sizes use the same cage and copperwork. The height of the glass
+  // and the sweep of the spire vary independently on the bridge towers.
+  const lanternPanes=new T.CylinderGeometry(.589,.608,1,8,1,true)
+  function crown(p,bottom,r,h,tip){
+    const foot=group(p,0,bottom,0)
+    foot.scale.setScalar(r)
+    for(const [y,b,t,d,m] of [[-.364,.694,.882,.193,limestone],[-.248,.862,.988,.072,iron],
+      [-.19,.997,.997,.053,brass],[-.144,.972,.85,.047,patina[0]],
+      [-.092,.846,.735,.061,deep],[-.035,.73,.774,.082,brass],
+      [.01,.785,.783,.028,gold]])beaconBand(foot,m,y,b,t,d)
+    const pane=mesh(p,lanternPanes,lanternGlass,0,bottom+h/2,0)
+    pane.scale.set(r,h,r)
+    pane.rotation.y=PI/8
+    const cage=group(p,0,bottom,0)
+    cage.scale.set(r,h,r)
+    for(let i=0;i<8;i++){
+      const a=i*PI/4
+      const bracket=group(foot)
+      bracket.rotation.y=a-PI/2
+      plate(bracket,limestone,[[.59,-.616],[.657,-.616],[.69,-.5],[.793,-.397],
+        [.881,-.349],[.884,-.262],[.566,-.262]],.198,-.099)
+      box(bracket,brass,.775,-.297,0,.242,.054,.239)
+      box(bracket,iron,.896,-.297,0,.029,.086,.108)
+      const post=group(cage)
+      post.rotation.y=a+PI/8
+      line(post,iron,[0,.002,.67],[0,1,.652],.061,7)
+      line(post,brass,[0,.066,.727],[0,.948,.708],.018,5)
+      for(const y of [.078,.947]){
+        cylinder(post,brass,0,y,.67-.018*y,.082,.079,.074,8)
+        cylinder(post,silver,0,y+.032,.67-.018*y,.081,.081,.014,8)
+      }
+      // Narrow pointed tracery set out in front of the inset glass.
+      const bay=group(cage)
+      bay.rotation.y=a
+      for(const s of [-1,1]){
+        const arch=new T.QuadraticBezierCurve3(vec(.229*s,.58,.609),
+          vec(.229*s,.803,.609),vec(0,.961,.609))
+        mesh(bay,new T.TubeGeometry(arch,6,.026,5),iron)
+      }
+      box(bay,brass,0,.233,.621,.495,.029,.042)
+      box(bay,iron,0,.194,.614,.02,.371,.023)
+      box(bay,brass,0,.376,.625,.068,.068,.025).rotation.z=PI/4
+      box(bay,gold,0,.94,.651,.089,.089,.045).rotation.z=PI/4
+      // A rail around the projecting gallery catches the firelight.
+      const rail=group(foot)
+      rail.rotation.y=a
+      line(rail,brass,[-.358,.092,.858],[.358,.092,.858],.022,5)
+      line(rail,iron,[.351,-.177,.849],[.351,.112,.849],.028,6)
+      cylinder(rail,gold,.351,.128,.849,.037,.042,.057,6)
+    }
+    const eaves=group(p,0,bottom+h,0)
+    eaves.scale.setScalar(r)
+    for(const [y,b,t,d,m] of [[.023,.728,.742,.073,brass],[.077,.75,.882,.061,deep],
+      [.133,.871,.891,.061,patina[0]],[.178,.886,.984,.042,brass],
+      [.207,.993,.993,.032,iron],[.233,.995,1,.025,silver]])beaconBand(eaves,m,y,b,t,d)
+    for(let i=0;i<16;i++){
+      const tooth=group(eaves)
+      tooth.rotation.y=(i+.5)*PI/8
+      box(tooth,copper,0,.116,.825,.142,.102,.129)
+      box(tooth,brass,0,.112,.889,.066,.066,.026).rotation.z=PI/4
+    }
+    const start=bottom+h+.248*r,end=tip-.463*r
+    copperSpire(p,start,end-start,r)
+    const finial=group(p,0,end,0)
+    finial.scale.setScalar(r)
+    beaconBand(finial,brass,0,.133,.145,.068)
+    beaconBand(finial,iron,.062,.151,.071,.067)
+    bead(finial,gold,0,.134,0,.093)
+    cylinder(finial,brass,0,.322,0,.005,.067,.282,8)
   }
 
   // Carry the outer octagonal shafts through the roof. The high light on
   // the west is the approach beacon for the airship. The eastern light
   // sits lower to leave the Observatory's line of sight open.
   function beacon(cap,west){
-    const shaft=group(cap,0,.414,0)
-    const h=west?3.36:1.58
-    function course(m,y,r,b,d){
-      cylinder(shaft,m,0,y,0,r,b,d,8).rotation.y=PI/8
-    }
-    course(deep,h/2,.668,.919,h)
-    const count=west?8:4
-    for(let i=0;i<count;i++){
-      const radius=.934-.245*i/count
-      course(masonry[i%3],h*(i+.5)/count,radius-.245/count,radius,h/count-.014)
-    }
+    const shaft=group(cap,0,.414,0),h=west?3.36:1.58
+    hewnDrum(shaft,0,h+.135,.934,.678,west?8:4)
     for(const [y,r] of [[.094,.979],[h*.52,.865],[h-.097,.788]]){
-      course(iron,y,r,r,.138)
-      course(brass,y+.061,r+.014,r+.014,.031)
+      beaconBand(shaft,iron,y,r,r,.124)
+      beaconBand(shaft,brass,y+.059,r+.014,r+.014,.031)
+      beaconBand(shaft,limestone,y-.086,r-.012,r+.004,.061)
     }
     for(let i=0;i<8;i++){
       const a=(i+.5)*PI/4
-      line(shaft,silver,[.944*sin(a),0,.944*cos(a)],[.712*sin(a),h,.712*cos(a)],.047)
+      line(shaft,iron,[.944*sin(a),0,.944*cos(a)],[.712*sin(a),h,.712*cos(a)],.052)
+      line(shaft,silver,[.978*sin(a),0,.978*cos(a)],[.747*sin(a),h,.747*cos(a)],.021)
     }
     if(west){
       const bay=group(shaft,0,.496,.838)
       bay.rotation.x=-.067
-      box(bay,deep,0,1.054,-.037,.611,2.289,.109)
       lancet(bay,0,0,.042,.483,1.949)
       box(bay,brass,0,2.076,.062,.181,.181,.127).rotation.z=PI/4
-    }
-    // Corbelled gallery, glazed lantern, then a ribbed copper spire.
-    for(const [y,r,b,d,m] of [[.028,.896,.709,.212,limestone],[.177,.99,.889,.099,iron],
-        [.258,1.011,1.012,.071,brass],[.361,.839,.985,.134,verdigris],
-        [.476,.78,.847,.086,gold],[1.044,.572,.591,1.068,lanternGlass],
-        [1.633,.78,.721,.104,brass],[1.735,.94,.789,.117,deep],
-        [1.824,.956,.951,.066,gold],[2.053,.599,.958,.402,verdigris],
-        [2.282,.612,.625,.065,brass],[2.896,.114,.577,1.188,deep],
-        [3.522,.165,.137,.096,gold],[3.845,.009,.071,.556,brass]]){
-      course(m,h+y,r,b,d)
-    }
-    for(let i=0;i<8;i++){
-      const g=group(shaft,0,h,0)
-      g.rotation.y=(i+.5)*PI/4
-      line(g,iron,[0,.495,.659],[0,1.61,.642],.073)
-      line(g,brass,[0,.516,.714],[0,1.562,.697],.024)
-      line(g,silver,[0,1.84,.964],[0,2.283,.621],.032)
-      line(g,brass,[0,2.28,.606],[0,3.527,.119],.024)
-      const p=group(g,0,0,0)
-      p.rotation.y=PI/8
+      stone(bay,limestone,0,-.045,.027,.697,.135,.264)
       for(const s of [-1,1]){
-        const arch=new T.QuadraticBezierCurve3(vec(.225*s,1.08,.598),
-          vec(.221*s,1.354,.598),vec(0,1.546,.598))
-        mesh(p,new T.TubeGeometry(arch,6,.035,5),iron)
+        cylinder(bay,limestone,s*.281,.69,.044,.046,.064,1.368,7)
+        const arch=new T.QuadraticBezierCurve3(vec(s*.282,1.365,.045),
+          vec(s*.294,1.741,.045),vec(0,2.038,.05))
+        mesh(bay,new T.TubeGeometry(arch,7,.043,6),limestone)
       }
-      box(p,iron,0,.873,.597,.494,.042,.042)
     }
-    bead(shaft,gold,0,h+3.621,0,.109)
-    glows.push([shaft,h+1.046,.762,2.965,3.615])
+    crown(shaft,h+.51,.99,1.068,h+4.123)
+    glows.push([shaft,h+1.046,.762,2.965,3.615,3.27])
   }
 
   // Four metres of masonry return around both ends of the section. The
@@ -190,23 +434,19 @@ export function buildTowerShell(kit) {
       a.rotation.y=PI/8
       return a
     }
-    course(-5.143,.914,.944,10.69,deep)
-    for(let j=0;j<14;j++){
-      const r=.942+random()*.026
-      course(-9.958+j*.74,r,r,.729,masonryAt())
-    }
+    hewnDrum(tower,-10.385,.187,.989,.957,21)
     for(const sign of [-1,1]){
       const x=sign*.632
-      cylinder(tower,darkstone,x,-5.04,.581,.121,.164,10,8)
-      cylinder(tower,silver,x-sign*.023,-5.04,.717,.029,.03,10,6)
-      for(const y of [-8.53,-4.42,-.53]){
-        cylinder(tower,limestone,x,y,.581,.168,.184,.171,8)
-        cylinder(tower,brass,x,y+.097,.581,.163,.163,.036,8)
+      cylinder(tower,darkstone,x,-5.04,.581,.126,.164,10,8)
+      cylinder(tower,iron,x-sign*.023,-5.04,.711,.034,.04,10,6)
+      for(const y of [-8.53,-6.516,-4.42,-2.481,-.53]){
+        cylinder(tower,limestone,x,y,.581,.184,.193,.127,8)
+        cylinder(tower,brass,x,y+.076,.581,.179,.173,.028,8)
+        bead(tower,gold,x,y,.777,.039)
       }
     }
     for(const y of [-7.978,-3.959]){
-      box(tower,deep,0,y+1.025,.898,.767,2.229,.092)
-      lancet(tower,0,y,.959,.642,2.029)
+      lancet(tower,0,y,.929,.642,2.029)
       // A hood mould, clustered shafts and projecting corbel courses
       // wrap continuously around each of the turret's window bays.
       const g=group(tower,0,y,1.012)
@@ -331,41 +571,28 @@ export function buildTowerShell(kit) {
     const lift=s===1?3.76:2.66
     const pier=group(shell,s*2.138,.384,.056)
     const courses=s===1?9:6
-    cylinder(pier,deep,0,lift/2,0,.522,.592,lift,8).rotation.y=PI/8
-    for(let j=0;j<courses;j++){
-      const r=.633-.072*j/courses
-      cylinder(pier,masonry[j%3],0,lift*(j+.5)/courses,0,r-.01,r,lift/courses-.01,8).rotation.y=PI/8
-    }
+    hewnDrum(pier,0,lift,.639,.573,courses)
     for(const y of [.143,lift-.107]){
       cylinder(pier,limestone,0,y,0,.664,.69,.163,8).rotation.y=PI/8
       cylinder(pier,brass,0,y+.082,0,.678,.678,.04,8).rotation.y=PI/8
     }
-    for(const sign of [-1,1])
-      line(pier,silver,[sign*.398,.182,.44],[sign*.362,lift-.094,.403],.04)
-    lancet(pier,0,.436,.582,.329,lift-.901)
-    const turret=group(shell,s*2.138,lift,.056)
-    turret.scale.set(1.19,1,1.19)
-    for(const [y,r,b,h,m] of [[.727,.361,.474,.714,masonry[1]],[1.117,.462,.379,.091,limestone],
-      [1.199,.467,.469,.076,brass],[1.677,.328,.339,.887,lanternGlass],
-      [2.134,.464,.468,.102,brass],[2.221,.48,.485,.066,silver],
-      [2.438,.294,.491,.368,verdigris],[3.081,.037,.303,.922,deep]]){
-      cylinder(turret,m,0,y,0,r,b,h,8).rotation.y=PI/8
-    }
-    for(let i=0;i<8;i++){
-      const a=(i+.5)*PI/4
-      const rib=(y,r)=>[r*sin(a),y,r*cos(a)]
-      line(turret,iron,rib(1.223,.379),rib(2.125,.362),.046,6)
-      line(turret,silver,rib(2.255,.498),rib(2.625,.307),.026,6)
-      line(turret,brass,rib(2.625,.307),rib(3.55,.043),.022,6)
-      const frame=group(turret)
-      frame.rotation.y=a+PI/8
-      for(const k of [-1,1]){
-        const arch=new T.QuadraticBezierCurve3(vec(.132*k,1.744,.352),vec(.132*k,1.945,.352),vec(0,2.094,.352))
-        mesh(frame,new T.TubeGeometry(arch,5,.021,5),brass)
+    for(const sign of [-1,1]){
+      line(pier,iron,[sign*.398,.182,.44],[sign*.362,lift-.094,.403],.053)
+      for(const y of [.287,lift*.56,lift-.272]){
+        const offset=.402-.04*y/lift
+        cylinder(pier,brass,sign*offset,y,offset+.043,.069,.073,.079,8)
       }
     }
-    bead(turret,gold,0,3.579,0,.094)
-    glows.push([turret,1.711,.402,1.582,2.359])
+    const bay=group(pier,0,.41,.586)
+    bay.rotation.x=-.057/lift
+    lancet(bay,0,0,0,.396,lift-.886)
+    const turret=group(shell,s*2.138,lift,.056)
+    turret.scale.set(1.19,1,1.19)
+    hewnDrum(turret,.372,1.118,.477,.355,3)
+    beaconBand(turret,limestone,.424,.487,.467,.084)
+    beaconBand(turret,brass,.485,.468,.465,.042)
+    crown(turret,1.233,.497,.887,3.673)
+    glows.push([turret,1.711,.402,1.582,2.359,1.48])
   }
   // Splayed haunches turn the roof beams down into the piers. In each
   // corner a smaller bronze arch follows the stone ribs of the bridge.
@@ -427,7 +654,7 @@ export function buildTowerShell(kit) {
   balustrade(-14.18,-21.48,14,.423)
   for(const x of [-8.82,-14.18]){
     cylinder(shell,brass,x,.861,.419,.138,.11,.103,8)
-    lamp(shell,x,1.208,.419,.702,false)
+    lamp(shell,x,1.208,.419,.702,'post')
   }
 
   // A shallow elliptical section gives the roof a projecting, curved lip
@@ -484,7 +711,7 @@ export function buildTowerShell(kit) {
   balustrade(12.26,17.81,11,rimZ,1.1)
   for(const x of [7.54,12.26]){
     cylinder(shell,brass,x,1.961,rimZ(x),.138,.11,.103,8)
-    lamp(shell,x,2.308,rimZ(x),.702,false)
+    lamp(shell,x,2.308,rimZ(x),.702,'post')
   }
   // The bridge lands behind its lantern tower. Steps wrap onto the
   // projecting front landing, clear of the medals on the oak beam.
@@ -501,69 +728,186 @@ export function buildTowerShell(kit) {
     }
   }
   line(stairs,brass,[tread*.5,riser+.438,.852],[tread*5.5,1.538,.852],.047)
-  for(const x of [.372,1.952])
+  for(const x of [.15,1.952])
     line(stairs,iron,[x,-.479,.363],[x,.029,.863],.056)
 
-  // A pair of open iron ribs ties the two stair turrets together above
-  // the bridge. The lantern hangs on the clock's axis with enough room
-  // beneath its chain for a porter to pass in either direction.
+  // Cast and cut profiles use metres on the face and along the return.
+  // Offset adjacent blocks in the stone texture without stretching a
+  // whole tile across every small brass fitting.
+  function relief(p,m,outline,z,depth,bevel=0,offset=0){
+    const shape=new T.Shape(outline.map(a=>new T.Vector2(...a)))
+    const g=new T.ExtrudeGeometry(shape,{depth,bevelEnabled:bevel>0,
+      bevelSize:bevel,bevelThickness:bevel,bevelSegments:1})
+    const uv=g.attributes.uv
+    for(let i=0;i<uv.count;i++)uv.setXY(i,offset+.59*uv.getX(i),offset*.47+.59*uv.getY(i))
+    return mesh(p,g,m,0,0,z)
+  }
+  function moulding(p,m,path,r,segments){
+    const g=new T.TubeGeometry(path,segments,r,6)
+    const u=path.getLength()*.87,v=tau*r*.87,uv=g.attributes.uv
+    for(let i=0;i<uv.count;i++)uv.setXY(i,u*uv.getX(i),v*uv.getY(i))
+    return mesh(p,g,m)
+  }
+  // Spin a stepped brass or bronze bezel about the dial's axle. Measure
+  // the grain along the circumference and across the rolled edge.
+  function bezel(p,m,profile,steps=48){
+    const g=new T.LatheGeometry(profile.map(a=>new T.Vector2(...a)),steps)
+    const uv=g.attributes.uv,run=[0]
+    for(let j=1;j<profile.length;j++){
+      const [r,z]=profile[j],[b,h]=profile[j-1]
+      run.push(run[j-1]+Math.hypot(r-b,z-h))
+    }
+    const width=Math.round(tau*profile[0][0])||1
+    for(let i=0;i<uv.count;i++)uv.setXY(i,width*uv.getX(i),run[i%run.length])
+    mesh(p,g,m).rotation.x=PI/2
+  }
+
+  // A pair of open iron ribs ties the stair turrets together. Forged
+  // lancets between the flanges take the place of a straight lattice.
   const span=group(shell,0,0,-.31)
   function archPoint(a,r,z){
     return vec((1.83+r)*cos(a),2.447+(1.368+r)*sin(a)+.172*cos(a),z)
   }
+  const arch=(a,b,r)=>Array.from({length:25},(_,j)=>archPoint(a+(b-a)*j/24,r,0))
   for(const z of [-.43,.344]){
-    for(const [r,w,m] of [[0,.061,iron],[.244,.056,iron],[.298,.024,brass],[-.048,.021,gold]]){
-      const path=Array.from({length:25},(_,j)=>archPoint(PI*j/24,r,z))
-      mesh(span,new T.TubeGeometry(new T.CatmullRomCurve3(path),36,w,7),m)
+    for(const r of [0,.292]){
+      const band=[...arch(0,PI,r-.054),...arch(PI,0,r+.054)]
+      relief(span,iron,band.map(v=>[v.x,v.y]),z-.083,.155,.009)
+      const lip=arch(0,PI,r+(r?.019:-.019))
+      moulding(span,r?brass:copper,new T.CatmullRomCurve3(lip),.032,30).position.z=z+.082
     }
-    for(let j=0;j<18;j++){
-      const a=j*PI/18,b=(j+1)*PI/18
-      rod(span,silver,archPoint(a,j%2?.244:0,z),archPoint(b,j%2?0:.244,z),.03,6)
-      if(j%2)continue
-      rod(span,iron,archPoint(a,.122,-.43),archPoint(a,.122,.344),.054,7)
-      bead(span,gold,...archPoint(a,.122,z+.042).toArray(),.066)
+    for(let j=0;j<10;j++){
+      const a=j*PI/10,b=(j+1)*PI/10
+      for(const u of [a,b]){
+        const rib=new T.QuadraticBezierCurve3(archPoint(u,.033,z),
+          archPoint(u,.178,z),archPoint((a+b)/2,.258,z))
+        moulding(span,z>0?silver:iron,rib,.027,4)
+      }
+      if(z<0)continue
+      const point=archPoint(a,.14,z+.045)
+      rod(span,iron,archPoint(a,.135,-.43),point,.056,7)
+      face(span,brass,point.x,point.y,point.z+.025,.067,.067,8)
     }
   }
   for(const s of [-1,1]){
-    const foot=group(span,s*1.7,2.456+s*.172,0)
-    box(foot,limestone,0,0,0,.38,.177,1.014,.023)
-    box(foot,brass,0,.101,0,.416,.047,1.061)
-    line(foot,iron,[s*.116,-.496,.383],[-s*.153,-.067,.383],.056)
+    const foot=group(span,s*1.703,2.456+s*.172,0)
+    box(foot,limestone,0,0,0,.411,.173,1.053,.024)
+    box(foot,brass,0,.097,0,.447,.048,1.082)
+    relief(foot,iron,[[s*.179,-.498],[-s*.148,-.167],[-s*.158,-.078],[s*.177,-.078]],-.48,.973,.014)
+    line(foot,copper,[s*.135,-.435,.51],[-s*.147,-.112,.51],.037)
+    face(foot,brass,s*.041,-.19,.514,.049,.049,8)
   }
-  face(span,deep,0,3.934,-.043,.228,.913,12)
-  ring(span,brass,0,3.934,.411,.188,.039,16)
-  bead(span,crystal,0,3.934,.434,.095)
-  line(span,iron,[0,3.861,0],[0,3.442,0],.042)
-  lamp(span,0,2.888,0,1.105,false)
+  face(span,iron,0,3.934,-.043,.249,.952,12)
+  ring(span,brass,0,3.934,.451,.202,.039,16)
+  face(span,verdigris,0,3.934,.467,.156,.061,8)
+  box(span,gold,0,3.934,.511,.155,.155,.056).rotation.z=PI/4
+  bead(span,crystal,0,3.934,.541,.071)
+  for(let j=0;j<4;j++){
+    const link=ring(span,brass,0,3.464+.079*j,0,.049,.015,10)
+    link.scale.y=1.32
+    link.rotation.y=j%2?1.03:-.392
+  }
+  lamp(span,0,2.888,0,1.105,'pendant')
 
-  // The bridge springs from the inner pilasters, leaving a pointed opening
-  // through to the distant mountains. Each voussoir spans the walkway depth.
+  // The stone deck sits on an oak fascia tied to the clock's iron bed.
   box(shell,darkstone,0,-.057,-.787,3.473,.697,2.068)
   box(shell,wood,0,-.056,.251,3.466,.519,.151)
-  for(const y of [-.31,.207])box(shell,brass,0,y,.337,3.448,.05,.056)
+  for(const y of [-.31,.207]){
+    box(shell,iron,0,y,.349,3.448,.085,.093)
+    box(shell,brass,0,y+.023,.397,3.448,.029,.034)
+  }
   for(let i=0;i<6;i++)
     stone(shell,limestone,(i-2.5)*.564,.313,-.739,.561,.164,2.074)
   balustrade(-1.767,1.767,10,-1.684)
-  for(const s of [-1,1]){
-    const curve=(u,outer)=>[s*(outer?1.923:1.661)*(1-u*u),-3.711+u*(outer?2.976:2.537)]
-    for(let j=0;j<9;j++){
-      const u=(j+.004)/9,v=(j+.996)/9
-      plate(shell,j===8?limestone:masonry[j%3],[curve(u,false),curve(v,false),curve(v,true),curve(u,true)],2.193,-1.838)
-      const a=curve(u,true),b=curve(v,true)
-      plate(shell,darkstone,[a,b,[b[0],-.343],[a[0],-.343]],2.05,-1.798)
+
+  // The four honors attach to the same bolted fittings as the beam
+  // straps. Recess the curled petals below the lip of the setting.
+  const socket=new T.Group()
+  relief(socket,iron,[[-.431,-.219],[-.257,-.36],[.257,-.36],[.431,-.219],
+    [.431,.225],[.266,.343],[-.266,.343],[-.431,.225]],-.191,.129,.012)
+  face(socket,deep,0,0,-.052,.369,.072,24)
+  bezel(socket,copper,[[.382,-.095],[.389,-.031],[.365,.008],[.313,.008],[.297,-.022]],24)
+  bezel(socket,brass,[[.356,.005],[.34,.024],[.319,.021],[.302,.003]],24)
+  face(socket,verdigris,0,0,-.021,.296,.017,24)
+  for(const side of [-1,1])for(const level of [-1,1])
+    face(socket,brass,side*.333,level*.19,-.031,.034,.05,6)
+  // Each pressed leaf has a raised midrib and two sloping facets.
+  const leaves=[],leafUV=[]
+  for(let i=0;i<8;i++){
+    const a=i*PI/4
+    const point=(x,y,z)=>[x*cos(a)+y*sin(a),y*cos(a)-x*sin(a),z]
+    const base=point(0,.061,.002),tip=point(0,.276,.006),fold=point(0,.189,.056)
+    for(const side of [-1,1]){
+      const wing=point(side*.064,.185,-.006)
+      const edge=side<0?[tip,wing,base]:[base,wing,tip]
+      for(const v of [edge[0],edge[1],fold,edge[1],edge[2],fold]){
+        leaves.push(...v);leafUV.push(v[0]+.32,v[1]+.36)
+      }
     }
-    for(const [r,m,outer] of [[.046,brass,false],[.024,silver,true]]){
-      const pts=Array.from({length:10},(_,j)=>vec(...curve(j/9,outer),.371))
-      mesh(shell,new T.TubeGeometry(new T.CatmullRomCurve3(pts),28,r,7),m)
-    }
-    face(shell,deep,s*1.319,-.926,.279,.283,.066,18)
-    ring(shell,brass,s*1.319,-.926,.32,.245,.028,20)
-    for(let j=0;j<4;j++){
-      const a=j*PI/2
-      ring(shell,silver,s*1.319+.111*cos(a),-.926+.111*sin(a),.329,.093,.018,13)
-    }
-    bead(shell,gold,s*1.319,-.926,.345,.065)
   }
+  const petals=new T.BufferGeometry()
+  petals.setAttribute('position',new T.Float32BufferAttribute(leaves,3))
+  petals.setAttribute('uv',new T.Float32BufferAttribute(leafUV,2))
+  petals.computeVertexNormals()
+  mesh(socket,petals,brass)
+  face(socket,iron,0,0,.014,.092,.069,8)
+  face(socket,copper,0,0,.057,.068,.031,8).rotation.y=PI/8
+  for(const x of [-3.2,-1.9,1.9,3.2]){
+    // Match the front-plane centers used by towerProjection.badgeAt.
+    const mount=socket.clone()
+    mount.position.set(x,0,.51)
+    shell.add(mount)
+  }
+
+  // The arch stones bear radially against one another. Project the
+  // carved face in front of the recessed spandrels, while keeping the
+  // full-depth soffit visible from the sides and below.
+  for(const s of [-1,1]){
+    function curve(u,r){
+      const x=1.574*(1-u*u),y=-3.676+2.474*u
+      const k=r/Math.hypot(2.474,3.148*u)
+      return [s*(x+2.474*k),y+3.148*u*k]
+    }
+    const arc=r=>Array.from({length:13},(_,i)=>curve(i/12,r))
+    const contour=arc(.025)
+    relief(shell,deep,[...contour,[0,-.342],[s*1.805,-.342],[s*1.805,-3.676]],-1.804,2.026)
+    // Short courses fitted to the extrados replace the featureless
+    // triangular panel. Each row stops at the curve behind the arch rib.
+    const haunch=y=>s*Math.max(.055,Math.min(1.701,1.803-.238*(y+3.676)**2))
+    for(let j=0;j<7;j++){
+      const y=-.372-j*.454,h=y-.439
+      relief(shell,j%3?darkstone:masonry[1],[[haunch(y),y],[haunch(h),h],
+        [s*1.738,h],[s*1.738,y]],.13,.148,.005,j*.273)
+    }
+    for(let j=0;j<9;j++){
+      const u=(j+.048)/9,v=(j+.952)/9
+      const m=j===8||j===0?limestone:masonry[(j+(s>0?1:0))%3]
+      relief(shell,m,[curve(u,0),curve(v,0),curve(v,.341),curve(u,.341)],
+        -1.821,2.221+.017*cos(5*j+s),.01,.41*j)
+    }
+    for(const [r,w,m,z] of [[.024,.048,limestone,.423],[.085,.021,brass,.439],
+      [.335,.039,iron,.405],[.35,.019,copper,.449]]){
+      moulding(shell,m,new T.CatmullRomCurve3(arc(r).map(a=>vec(...a,z))),w,21)
+    }
+    const spring=group(shell,s*1.754,-3.666,.194)
+    box(spring,limestone,0,0,0,.48,.148,.594,.023)
+    box(spring,brass,0,-.094,.012,.432,.045,.575)
+    relief(spring,darkstone,[[s*.181,-.471],[-s*.138,-.133],[s*.181,-.133]],-.28,.537,.012)
+    // A pierced trefoil in each shoulder catches the same glint as
+    // the moulding over the recessed stonework.
+    const rose=group(shell,s*1.29,-.917,.282)
+    face(rose,deep,0,0,0,.275,.074,24)
+    ring(rose,copper,0,0,.036,.26,.029,24)
+    for(let i=0;i<3;i++){
+      const a=tau*i/3
+      ring(rose,brass,.109*sin(a),.109*cos(a),.058,.105,.019,12)
+    }
+    face(rose,brass,0,0,.065,.048,.07,8)
+  }
+  relief(shell,limestone,[[-.314,-.865],[.314,-.865],[.166,-1.236],[0,-1.414],[-.166,-1.236]],
+    -1.789,2.313,.016)
+  relief(shell,iron,[[-.186,-.952],[.186,-.952],[.119,-1.19],[0,-1.344],[-.119,-1.19]],
+    .526,.043,.008)
 
   // A light service walk joins the workshops at floor level. Two oak
   // stringers and short knee braces leave the gorge visible underneath.
@@ -588,7 +932,7 @@ export function buildTowerShell(kit) {
     for(const x of [-1.51,0,1.51]){
       cylinder(walk,iron,x,h*.5,z,.044,.061,h,8)
       for(const y of [.063,h-.029])cylinder(walk,brass,x,y,z,.08,.091,.067,8)
-      if(x&&z>0)lamp(walk,x,h+.309,z,.725,false)
+      if(x&&z>0)lamp(walk,x,h+.309,z,.725,'post')
       else bead(walk,gold,x,h+.035,z,.054)
     }
     for(const s of [-1,1]){
@@ -626,26 +970,49 @@ export function buildTowerShell(kit) {
     box(plinth,brass,center,-11.036,.388,width-.039,.041,.079)
   }
 
-  // Nested setting circles, a pinion on either side and an offset
-  // epicycle. Only parts of the movement turn, all others are baked.
+  // A cast iron drum with a stepped bronze bezel. The side pinions sit
+  // on dark bearing plates which keep their teeth visible over the oak.
   const clock=group(shell,0,0,.444)
-  face(clock,iron,0,0,.021,.972,.216,64)
-  face(clock,brass,0,0,.139,.901,.074,64)
-  face(clock,dial,0,0,.191,.811,.052,64)
-  for(const [r,w,m] of [[.94,.041,brass],[.831,.039,gold],[.633,.017,copper],
-    [.552,.019,brass],[.29,.016,brass]])ring(clock,m,0,0,.235,r,w,56)
-  for(let j=0;j<48;j++){
-    const a=j*tau/48,k=j%4===0
-    box(clock,k?gold:brass,.728*sin(a),.728*cos(a),.247,k ? .052 : .025,k ? .139 : .076,.026).rotation.z=-a
-    if(k){
-      bead(clock,steel,.905*sin(a),.905*cos(a),.233,.036)
-      line(clock,copper,[.142*sin(a),.142*cos(a),.228],[.547*sin(a),.547*cos(a),.228],.009,5)
+  for(const s of [-1,1]){
+    relief(clock,iron,[[s*.784,.371],[s*1.169,.293],[s*1.386,.107],
+      [s*1.386,-.115],[s*1.157,-.307],[s*.784,-.39]],-.141,.236,.016)
+    face(clock,deep,s*1.096,0,.112,.288,.11,28)
+    ring(clock,copper,s*1.096,0,.164,.284,.022,28)
+  }
+  face(clock,iron,0,0,-.021,.979,.283,64)
+  bezel(clock,verdigris,[[.982,-.073],[1.002,-.039],[1.002,.039],[.984,.106],[.941,.164],[.902,.164]],64)
+  bezel(clock,brass,[[.987,.065],[.985,.14],[.963,.198],[.934,.217],[.91,.195],[.89,.163]],64)
+  face(clock,deep,0,0,.152,.925,.055,64)
+  bezel(clock,gold,[[.861,.149],[.852,.216],[.823,.236],[.805,.215],[.791,.17]],64)
+  face(clock,dial,0,0,.162,.807,.055,64)
+  for(const [r,w,m] of [[.793,.011,copper],[.609,.014,copper],[.556,.013,brass],[.236,.014,brass]])
+    ring(clock,m,0,0,.204,r,w,48)
+  for(let j=0;j<60;j++){
+    const a=j*tau/60
+    if(j%5){
+      box(clock,brass,.743*sin(a),.743*cos(a),.21,.018,.068,.029).rotation.z=-a
+      continue
     }
+    const major=j%15===0,w=major?.046:.033
+    const mark=group(clock)
+    mark.rotation.z=-a
+    relief(mark,major?gold:brass,[[0,.782],[-w,.75],[-w*.71,.68],[0,major?.595:.627],
+      [w*.71,.68],[w,.75]],.198,.036,.003)
+    face(mark,copper,0,.886,.198,.036,.04,8)
+    face(mark,brass,0,.886,.226,.023,.023,6)
+    if(!major)continue
+    relief(mark,verdigris,[[-.083,.23],[0,.524],[.083,.23],[0,.121]],.19,.012)
+    line(mark,brass,[0,.158,.206],[0,.518,.206],.012,5)
   }
   for(const s of [-1,1]){
-    plate(clock,brass,[[s*.134,.962],[0,1.363],[-s*.134,.962],[0,.871]].map(([x,y])=>[x,s*y]),.071,.072)
-    bead(clock,crystal,0,s*1.078,.151,.057)
+    if(s>0)relief(clock,iron,[[0,1.35],[-.117,1.137],[-.202,.95],[0,.876],[.202,.95],[.117,1.137]],-.085,.236,.012)
+    relief(clock,brass,[[0,1.316],[-.126,1.064],[0,.916],[.126,1.064]].map(([x,y])=>[x,s*y]),.142,.049,.008)
+    face(clock,deep,0,s*1.083,.196,.082,.05,8)
+    bead(clock,crystal,0,s*1.083,.242,.054)
   }
+
+  // Batch each moving piece in its own pivot space, including the collars
+  // and the pierced counterweights. Axles remain fixed to the backplate.
   function moving(g,x,y,z){
     batch(g)
     g.userData.dynamic=true
@@ -662,64 +1029,106 @@ export function buildTowerShell(kit) {
     const bore=new T.Path()
     bore.absarc(0,0,r*.597,0,tau,false)
     path.holes.push(bore)
-    mesh(g,new T.ExtrudeGeometry(path,{depth:.061,curveSegments:10,bevelEnabled:false}),m)
-    for(let j=0;j<3;j++)box(g,m,0,0,.029,r*1.312,r*.111,.052).rotation.z=j*PI/3
-    face(g,m,0,0,.037,r*.252,.103,10)
+    const edge=r*.017
+    mesh(g,new T.ExtrudeGeometry(path,{depth:.055,curveSegments:10,bevelEnabled:!mount,
+      bevelSize:edge,bevelThickness:edge,bevelSegments:1}),m)
+    for(let j=0;j<3;j++)box(g,m,0,0,.027,r*1.312,r*.112,.046).rotation.z=j*PI/3
+    face(g,m,0,0,.034,r*.258,.106,12)
     if(mount){
       mount.add(g)
       g.position.set(x,y,.059)
       return g
     }
-    return moving(g,x,y,.251)
+    face(clock,iron,x,y,.254,r*.157,.171,10)
+    face(clock,gold,x,y,.346,r*.119,.032,8)
+    return moving(g,x,y,.253)
   }
-  const gears=[pinion(-1.044,0,.264,14,copper),pinion(1.044,0,.264,14,brass),
-    pinion(.264,.205,.165,10,gold),pinion(-.169,-.272,.122,8,brass)]
+  const gears=[pinion(-1.096,0,.264,14,brass),pinion(1.096,0,.264,14,brass),
+    pinion(.263,.205,.169,10,gold),pinion(-.169,-.272,.124,8,brass)]
   function hand(m,length,w,z){
     const g=new T.Group()
-    plate(g,m,[[0,length],[-w,length*.709],[-w*.394,length*.699],[-w*.394,-.14],
-      [0,-.201],[w*.394,-.14],[w*.394,length*.699],[w,length*.709]],.029)
+    relief(g,m,[[0,length],[-w,length*.709],[-w*.324,length*.67],[-w*.267,-.14],
+      [w*.267,-.14],[w*.324,length*.67],[w,length*.709]],0,.026,.005)
+    ring(g,m,0,-.168,.012,.054,.017,16)
     return moving(g,0,0,z)
   }
-  const minute=hand(gold,.737,.077,.361),hour=hand(silver,.494,.093,.406)
-  face(clock,brass,0,0,.453,.116,.086,14)
-  bead(clock,crystal,0,0,.514,.067)
+  const minute=hand(gold,.737,.077,.376),hour=hand(silver,.494,.093,.433)
+  face(clock,iron,0,0,.4,.109,.168,16)
+  face(clock,brass,0,0,.489,.094,.066,12)
+  bead(clock,crystal,0,0,.539,.053)
 
   // Render the warm spill together, outside the hall lighting passes.
   // The pane transforms follow the surface normal even on the side walls.
-  const size=48,pixels=new Uint8Array(size*size*4)
+  const size=64,pixels=new Uint8Array(size*size*4)
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
     const r=Math.hypot((x+.5)/size-.5,(y+.5)/size-.5)*2
-    pixels.set([255,255,255,Math.round(160*Math.max(0,1-r)**2.27)],4*(y*size+x))
+    const bloom=.58*Math.exp(-r*r*6.4)+.42*Math.exp(-r*r*24.)
+    pixels.set([255,255,255,Math.round(174*bloom)],4*(y*size+x))
   }
   const map=new T.DataTexture(pixels,size,size)
   map.magFilter=T.LinearFilter;map.minFilter=T.LinearFilter;map.needsUpdate=true
-  const glow=new T.MeshBasicMaterial({map,color:0xff8026,transparent:true,depthWrite:false,
+  const glow=new T.MeshBasicMaterial({map,color:0xff7424,transparent:true,depthWrite:false,
     toneMapped:false,blending:T.AdditiveBlending})
   const spill=new T.InstancedMesh(new T.PlaneGeometry(),glow,glows.length)
+  spill.renderOrder=4
   shell.updateMatrixWorld(true)
   const transform=new T.Matrix4()
-  glows.forEach(([g,y,z,w,h],i)=>{
+  glows.forEach(([g,y,z,w,h,power],i)=>{
     transform.makeScale(w,h,1).setPosition(0,y,z).premultiply(g.matrixWorld)
     spill.setMatrixAt(i,transform)
+    if(power){
+      const lantern=new T.PointLight(0xff8a35,power,w+.98)
+      lantern.position.set(0,y-.08,z+.46).applyMatrix4(g.matrixWorld)
+      scene.add(lantern)
+    }
   })
   scene.add(spill)
 
   // Broad blue skylight, a warm front bounce and a small lamp over the clock.
-  scene.add(new T.HemisphereLight(0xb0c8ff,0x73594e,.561))
-  const moon=new T.DirectionalLight(0xb0ccff,3.18)
-  moon.position.set(-8,10.074,6.745)
-  const bounce=new T.DirectionalLight(0xffd497,.905)
-  bounce.position.set(8,1.75,4.584)
+  scene.add(new T.HemisphereLight(0xb0c8ff,0x685147,.52))
+  const moon=new T.DirectionalLight(0xb9d1ff,3.02)
+  moon.position.set(-18,24,22)
+  // Cache the architecture's moon shadows. The moving clock, walking
+  // crew and rendered interiors must not leave prints in that map.
+  moon.castShadow=true
+  moon.shadow.mapSize.set(2048,2048)
+  Object.assign(moon.shadow.camera,{left:-21,right:21,bottom:-21,top:21,near:1,far:76})
+  moon.shadow.camera.updateProjectionMatrix()
+  Object.assign(moon.shadow,{bias:-.00012,normalBias:.012,autoUpdate:false,needsUpdate:true})
+  const bounce=new T.DirectionalLight(0xffcb8c,.662)
+  bounce.position.set(8,2.75,4.584)
   const glint=new T.PointLight(0xffad50,4.571,4.162)
   glint.position.set(-.704,.926,2.104)
   scene.add(moon,bounce,glint)
-  shell.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=false})
+  function finishStonework(o,dynamic=false){
+    dynamic=dynamic||!!o.userData.dynamic
+    if(o.isMesh){
+      const g=o.geometry,m=o.material
+      o.receiveShadow=m!==lanternGlass&&m!==windowGlass&&!m.transparent
+      o.castShadow=!dynamic&&o.receiveShadow
+      // Standard cylinders unwrap one texture around every shaft, even a
+      // ten-metre column. Match the density of the nearby cut stone.
+      if(m.map&&g.type==='CylinderGeometry'&&!g.userData.mapped){
+        const {radiusTop,radiusBottom,height}=g.parameters
+        const {uv,position,normal}=g.attributes
+        const length=PI*(radiusBottom+radiusTop)
+        const offset=.73*o.position.y+.31*o.position.x
+        for(let i=0;i<uv.count;i++){
+          if(Math.abs(normal.getY(i))>.96)uv.setXY(i,position.getX(i)*.73,position.getZ(i)*.73)
+          else uv.setXY(i,uv.getX(i)*length*.73,offset+uv.getY(i)*height*.73)
+        }
+        g.userData.mapped=true
+      }
+    }
+    for(const child of o.children)finishStonework(child,dynamic)
+  }
+  finishStonework(shell)
   return function update(t){
     minute.rotation.z=-.83-.202*t
     hour.rotation.z=1.039-.202*t/12
     for(let i=0;i<gears.length;i++)gears[i].rotation.z=(i%2?-1:1)*t*(i<2 ? .353 : .691)
-    lanternGlass.emissiveIntensity=4.278+.418*sin(7.269*t)+.33*sin(14.39*t)
+    lanternGlass.emissiveIntensity=1.03+.058*sin(7.269*t)+.036*sin(14.39*t)
     crystal.emissiveIntensity=2.14+.383*sin(1.816*t)
-    glow.opacity=.846+.031*sin(4.852*t)+.022*cos(6.372*t)
+    glow.opacity=.453+.023*sin(4.852*t)+.017*cos(6.372*t)
   }
 }
