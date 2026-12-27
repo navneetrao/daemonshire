@@ -4,7 +4,7 @@
 
 Watch Claude Code and Codex work in a steampunk clock tower. Each gnome represents a session. Follow it from the Observatory to the Forge, then open the journal to see the request, file edits and test results.
 
-![Daemonshire demo with three gnomes in each room](web/demo.png)
+![Daemonshire tower with the session journal and music controls](web/demo.png)
 
 ## Quick start
 
