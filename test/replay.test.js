@@ -29,6 +29,8 @@ test('standalone starts, renders, seeks, pauses and replays both formats with a 
  const nodes={},doc={getElementById:id=>nodes[id]??=el(),querySelector:el,createElement:el,body:el()}
  const sandbox={document:doc,requestAnimationFrame:fn=>frame=fn,devicePixelRatio:1,window:{addEventListener:noop},performance,TextEncoder,TextDecoderStream,AbortController,setTimeout,clearTimeout}
  vm.runInNewContext(source,sandbox)
+ assert.equal(nodes.demoMode['aria-pressed'],'true')
+ assert.equal(nodes.badge.textContent,'DEMO')
  frame(performance.now());assert.ok(draws>=4);nodes.play.onclick();nodes.seek.value=4000;nodes.seek.oninput({target:nodes.seek});frame(performance.now())
  assert.equal(nodes.clock.textContent,'00:40')
  const normal=vm.runInNewContext('stageInsets',sandbox)
@@ -140,10 +142,15 @@ test('standalone starts, renders, seeks, pauses and replays both formats with a 
  }}
  const autoSource=source.replace('const standalone=true','const standalone=false')
  await vm.runInNewContext(autoSource,auto)
- assert.equal(nodes.demoMode["aria-pressed"],"true")
- await nodes.liveMode.onclick()
  assert.equal(nodes.liveMode['aria-pressed'],'true')
  assert.equal(nodes.badge.textContent,'LIVE')
+ for(const view of ['classic','tower']){
+   nodes.cameraView.value=view
+   nodes.cameraView.onchange()
+   frame(performance.now())
+   assert.equal(nodes.liveMode['aria-pressed'],'true')
+   assert.equal(nodes.badge.textContent,'LIVE')
+ }
  nodes.demoMode.onclick()
  assert.equal(nodes.demoMode['aria-pressed'],'true')
  assert.equal(nodes.period.value,'1')

@@ -1,6 +1,6 @@
 # Daemonshire user guide
 
-Daemonshire displays local Codex and Claude Code sessions in a four-room clock tower. The dashboard opens in Demo. Select Live in the local launcher for session activity. Click a gnome to inspect its session or use **View all** in the Journal to search the whole replay. Teal hats represent Codex and copper hats represent Claude Code.
+Daemonshire displays local Codex and Claude Code sessions in a four-room clock tower. The local launcher opens in Live mode. The offline HTML file opens in Demo. Click a gnome to inspect its session or use **View all** in the Journal to search the whole replay. Teal hats represent Codex and copper hats represent Claude Code.
 
 | Room | What sends a gnome here |
 | --- | --- |

@@ -970,4 +970,5 @@ async function pollLive(watch){
 }
 
 requestAnimationFrame(frame)
-example()
+if(standalone)example()
+else startLive()
