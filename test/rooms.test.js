@@ -128,6 +128,58 @@ test('the Skyport spyglass follows the right eye without touching the face',t=>{
  }
 })
 
+test('Alchemy batches its glass and six elixirs and switches transmission for the overview',t=>{
+ const {room,scene}=buildScene(t,buildAlchemy)
+ const fixed=[],liquids=[],held=[]
+ scene.traverseVisible(o=>{
+   if(!o.isMesh)return
+   if(o.material.name==='Apothecary glass')fixed.push(o)
+   if(o.material.name?.startsWith('Elixir '))liquids.push(o)
+ })
+ // The pouring flask moves with its owner, outside the fixed shelf batch.
+ const tool=new T.Group()
+ room.equip(2,{tool})
+ tool.traverse(o=>{if(o.isMesh&&o.material.name==='Apothecary glass')held.push(o)})
+ assert.equal(fixed.length,1,'one glass draw for the shelves and benches')
+ const bounds=new T.Box3().setFromObject(fixed[0])
+ assert.ok(bounds.min.x<-6&&bounds.max.x>6,'the batch spans both apothecary racks')
+ assert.equal(held.length,1,'one independently moving flask')
+ const glass=fixed[0].material
+ assert.ok(glass.isMeshPhysicalMaterial)
+ assert.equal(held[0].material,glass)
+ assert.equal(fixed[0].castShadow,false)
+ assert.equal(held[0].castShadow,false)
+ assert.equal(liquids.length,6,'one batched draw per liquid')
+ assert.equal(new Set(liquids.map(o=>o.material.color.getHex())).size,6)
+ for(const {geometry,material} of [...fixed,...held,...liquids]){
+   const {position,normal,uv}=geometry.attributes
+   assert.ok(position.count>0&&normal.count===position.count&&uv.count===position.count)
+   for(const attr of Object.values(geometry.attributes))
+     assert.ok(attr.array.every(Number.isFinite),'finite geometry for '+material.name)
+   if(material===glass)continue
+   assert.equal(material.transparent,false)
+   // A filled vessel needs an upward-facing surface as well as side walls.
+   // Height is stored locally in the UVs even after world-space batching.
+   let low=1,high=0,surface=false
+   for(let i=0;i<uv.count;i++){
+     const h=uv.getY(i)
+     low=Math.min(low,h);high=Math.max(high,h)
+     if(h>.1&&normal.getY(i)>.9)surface=true
+   }
+   assert.ok(low>=0&&high<=1&&high>low,'normalized height for '+material.name)
+   assert.ok(surface,'meniscus on '+material.name)
+ }
+ const transmission=glass.transmission
+ assert.ok(transmission>=.96&&transmission<=.99)
+ for(const overview of [true,false]){
+   room.setOverview(overview)
+   assert.equal(fixed[0].material,glass)
+   assert.equal(held[0].material,glass)
+   assert.equal(glass.transparent,overview)
+   assert.equal(glass.transmission,overview?0:transmission)
+ }
+})
+
 for(const build of [buildObservatory,buildSkyport,buildAlchemy]){
  test(build.name+' animates all five benches and lets workers rest and walk',t=>{
    const {room,scene}=buildScene(t,build)

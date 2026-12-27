@@ -251,6 +251,7 @@ export function createRoomRenderer(lensColor=()=>undefined){
        points.push({bird:true,slot,e,x:(left+right)/2,y:bottom,s:bottom-top,depth})
      })
      room.update(t,active,snapMotion)
+     room.setOverview?.(!!output)
      snapMotion=false
      kit.reflectWater?.(renderer,camera,t,!!output)
      renderScene(scene,output,index,t)

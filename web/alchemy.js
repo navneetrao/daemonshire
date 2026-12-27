@@ -14,8 +14,7 @@ export function buildAlchemy(kit){
  const berry=paint(0x62243a),leaf=paint(0x2c622f),sage=paint(0x7f923e),moss=paint(0x355223)
  const fire=paint(0xff841d,.6,0,0xff6711,3),flame=paint(0xffeb8b,.5,0,0xffb337,5.1)
  const luminous=paint(0x1b9790,.27,.11,0x24efc6,1.15)
- const vitreous=[0x1dbc82,0x3f9ed0,0xa652cf,0xd36031,0xd1a435,0xad2552].map(c=>paint(c,.19,.23,c,.28))
- const teal=vitreous[0],purple=vitreous[2]
+ const teal=paint(0x1dbc82,.19,.23,0x1dbc82,.28),purple=paint(0xa652cf,.19,.23,0xa652cf,.28)
  const bark=mat.wood.clone()
  bark.color.multiplyScalar(.49)
  const flow=paint(0x7317c0,.22,.08,0xb735fb,1.14)
@@ -457,18 +456,7 @@ export function buildAlchemy(kit){
   cylinder(p,flame,x+.006,y+h+.131,z,.001,.026,.074,7).rotation.z=-.24
   if(lit)halo(p,x,y+h+.075,z,.69,0xff991f,.44)
  }
- function flask(p,x,y,z,kind,r=.107,h=.341,cork=true){
-  const m=vitreous[kind%vitreous.length]
-  const bottle=group(p,x,y,z)
-  bottle.scale.set(r,h,r)
-  const round=kind%3!==1
-  lathe(bottle,m,0,0,0,round?[[0,0],[.63,0],[.95,.162],[1,.305],[.88,.481],[.32,.693],[.29,.85],[.36,.862],[.36,.925],[.21,.925]]:
-    [[0,0],[.918,.012],[.96,.053],[.95,.55],[.85,.64],[.42,.699],[.41,.818],[.51,.859],[.49,.913],[.297,.924]],12)
-  cylinder(bottle,brass,0,.768,0,round?.346:.478,round?.346:.478,.051,10)
-  if(cork)cylinder(bottle,wood,0,.952,0,.306,.26,.13,9)
-  if(kind%2)box(bottle,paper,0,.373,.954,.991,.204,.038)
-  return bottle
- }
+ const {flask,setOverview,groundGlass}=apothecaryGlass(kit,time)
  function book(p,x,y,z,w,h,m){
   box(p,paper,x,y+h*.5,z,w-.014,h*.918,.26)
   for(const u of [-1,1])box(p,m,x+u*w*.46,y+h*.5,z,.016,h,.292)
@@ -527,8 +515,9 @@ export function buildAlchemy(kit){
  bench(distill,2.22,.947,.821)
  bench(garden,2.21,.877,.813)
  bench(script,2.07,.851,.883)
- flask(distill,.161,.821,.716,1,.109,.253,false)
- for(const [i,x] of [-.905,-.673,-.466].entries())flask(distill,x,.821,1.191,i+2,.103,.303+i*.067)
+ const receiver=flask(distill,.161,.821,.716,1,.109,.253,'measure')
+ for(const [i,x] of [-.905,-.673,-.466].entries())
+  flask(distill,x,.821,1.191,i+2,.099,.303+i*.067,['bulb','jar','cone'][i])
  candle(distill,-.872,.821,.791,.35,true)
  light(distill,-.81,1.332,.77,0xffad5e,3.61,2.94)
  const beaker=group(distill,.697,.821,.892)
@@ -537,17 +526,19 @@ export function buildAlchemy(kit){
  cylinder(beaker,flame,0,.161,0,.135,.165,.114)
  ring(beaker,brass,0,.222,0,.227,.019)
  for(let i=0;i<3;i++)cylinder(beaker,iron,.196*cos(i*2.09),.139,.196*sin(i*2.09),.015,.016,.156)
- flask(beaker,0,.191,0,3,.236,.594,false)
+ flask(beaker,0,.191,0,3,.236,.594,'boiler')
  line(beaker,copper,.036,[[0,.718,0],[0,.864,0],[-.106,.943,.02],[-.258,.891,.118],[-.399,.749,.182],[-.399,.522,.182]],21)
- flask(beaker,-.398,0,.182,0,.106,.384,false)
+ flask(beaker,-.398,0,.182,0,.106,.384,'cone',false)
  ring(beaker,brass,-.399,.514,.182,.042,.009)
- const pour=mesh(distill,new T.CylinderGeometry(.011,.016,1,7),luminous)
- pour.userData.dynamic=true
+ const pour=mesh(distill,new T.CylinderGeometry(.013,.008,1,10),paint(0x067f65,.15,0,0x02ac75,.54))
+ pour.userData.dynamic=true;pour.castShadow=false
+ const ripple=ring(distill,paint(0x79dbba,.12,.2),.161,receiver,.716,1,.035,true,22)
+ ripple.userData.dynamic=true;ripple.castShadow=false
  lathe(garden,trim,0,.813,.69,[[.054,0],[.242,.013],[.241,.051],[.151,.079],[.227,.158],[.245,.246],[.21,.251],[.153,.118],[0,.101]])
  ring(garden,brass,0,1.016,.69,.229,.018)
  cylinder(garden,moss,0,.953,.69,.167,.122,.057)
  for(let i=0;i<3;i++){
-  flask(garden,.618+.204*(i%2),.813,.66+i*.217,i,.108,.29+random()*.18)
+  flask(garden,.618+.204*(i%2),.813,.66+i*.217,i,.108,.29+random()*.18,['bulb','measure','jar'][i])
   candle(garden,-.913+i*.169,.813,.571+i*.081,.243+random()*.217,i===0)
  }
  for(const s of [-1,1]){
@@ -558,7 +549,8 @@ export function buildAlchemy(kit){
   for(let j=0;j<8;j++)box(half,iron,0,.0385,(j-3.5)*.043,.149+random()*.09,.003,.005)
  }
  for(let i=0;i<3;i++)book(script,.42+i*.136,.883,1.035,.132,.35+i*.037,i===1?enamel:berry)
- flask(script,-.464,.883,.758,5,.087,.171,false)
+ flask(script,-.464,.883,.758,5,.087,.171,'jar',false)
+ groundGlass()
  candle(script,-.731,.883,.663,.391,true)
  // Thick roots break through the arcade. Leaves fold along a raised midrib.
  const blade=new T.BufferGeometry()
@@ -669,7 +661,7 @@ export function buildAlchemy(kit){
     oval(p,brass,0,1.11,0,.05)
     oval(p,bark,0,0,0,.093,.163,.048)
    }else if(i===2){
-    flask(p,0,-.103,0,0,.108,.418,false)
+    flask(p,0,-.103,0,0,.108,.418,'pour',false)
    }else if(i===3){
     cylinder(p,trim,0,0,0,.038,.067,.362)
     oval(p,trim,0,-.173,0,.068,.063,.068)
@@ -744,10 +736,234 @@ export function buildAlchemy(kit){
   for(const fn of animated)fn(t,active)
   particles.position.set(.118*sin(t*.48),.216*sin(t*.363),.151*cos(t*.37))
   const {angle,y}=pouring(t)
-  pour.visible=!!active[2]&&angle>PI*.5
+  pour.visible=ripple.visible=!!active[2]&&angle>PI*.5
   const top=y+.285*cos(angle)
-  pour.scale.y=top-1.047
-  pour.position.set(.161,(top+1.047)*.5,.716)
+  const stream=Math.min(1,Math.max(0,(angle-PI*.5)*9))
+  pour.scale.set(stream,top-receiver,stream)
+  pour.position.set(.161,(top+receiver)*.5,.716)
+  ripple.scale.setScalar(.028+.026*sin(t*12)**2)
  }
- return {turnScale:.65,seats,routes,perches,equip,pose,update,target:[0,1.625,.18],skyCrop:[.089,.347,.763,.615,.84,.24],azimuth:.148,elevation:.372,distance:17.35,exposure:1.09}
+ return {turnScale:.65,seats,routes,perches,equip,pose,update,setOverview,target:[0,1.625,.18],skyCrop:[.089,.347,.763,.615,.84,.24],azimuth:.148,elevation:.372,distance:17.35,exposure:1.09}
+}
+
+// The glass, tincture and stopper are separate solids. The profiles below
+// are in fractions of a vessel's radius and height, baked to metres so
+// refraction has the same optical thickness after static batching.
+function apothecaryGlass({T,mat,mesh,group,scene},time){
+ const glass=new T.MeshPhysicalMaterial({
+  name:'Apothecary glass',color:0xe4f6ee,roughness:.072,metalness:0,ior:1.49,
+  transmission:.978,thickness:.028,attenuationColor:0x93cfba,attenuationDistance:.21,
+  envMapIntensity:1.6
+ })
+ // The room environment is deliberately diffuse. Add the narrow mullions
+ // of the high window and reflected candlelight to the polished contours.
+ glass.onBeforeCompile=shader=>{
+  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+   vec3 r=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+   float horizon=smoothstep(-.19,.18,r.y)*(1.-smoothstep(.79,.96,r.y));
+   float pane=(exp(-abs(r.x+.72)*27.)+.48*exp(-abs(r.x+.48)*41.))*horizon;
+   float flame=exp(-abs(r.x-.65)*24.-abs(r.y-.17)*4.3);
+   float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+   #ifndef USE_TRANSMISSION
+    outgoingLight=totalDiffuse*.14+totalSpecular;
+    diffuseColor.a+=.31*rim+.27*pane+.18*flame;
+   #endif
+   outgoingLight+=vec3(.78,1.07,1.32)*(pane*.79+rim*.20)+vec3(1.85,.96,.32)*flame;
+   #include <opaque_fragment>`)
+ }
+ // At tower scale the vessels occupy only a few pixels. Avoid a second
+ // full-room transmission pass there, retaining the reflective shell.
+ function setOverview(overview){
+  if(overview===glass.transparent)return
+  glass.transparent=overview
+  glass.depthWrite=!overview
+  glass.opacity=overview?.105:1
+  glass.transmission=overview?0:.978
+  glass.needsUpdate=true
+ }
+ const colors={Jade:0x00a978,Azure:0x1175bc,Amethyst:0x8a2ac9,Amber:0xd9540e,Honey:0xd28a11,Ruby:0x9e1239}
+ const liquids=Object.entries(colors).map(([name,color])=>{
+  const m=new T.MeshStandardMaterial({name:'Elixir '+name,color,roughness:.14,metalness:0})
+  m.onBeforeCompile=shader=>{
+   // UV.y runs from the punt to the meniscus, regardless of flask shape.
+   // A long path through the centre absorbs more light than a grazing ray.
+   shader.uniforms.simmerTime=time
+   shader.vertexShader='varying vec2 elixir;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+    '#include <begin_vertex>\n elixir=uv;')
+   shader.fragmentShader='varying vec2 elixir;uniform float simmerTime;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    float fillHeight=elixir.y;
+    float incidence=clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+    float foot=exp(-abs(fillHeight-.125)*15.);
+    float meniscus=smoothstep(.958,.999,fillHeight);
+    float scatter=.115+.64*pow(1.-incidence,1.7)+1.35*foot;
+    vec3 transmitted=diffuseColor.rgb*scatter;
+    outgoingLight=totalDiffuse*(.18+.26*meniscus)+totalSpecular*.31+transmitted;
+    outgoingLight+=meniscus*(diffuseColor.rgb*.94+vec3(.04,.039,.025));
+    if(elixir.x>1.5){
+     // A second UV tile marks the heated flask. The bubble columns
+     // rise at different rates and disappear at the free surface.
+     float column=floor(elixir.x*24.);
+     float seed=fract(sin(column*47.21)*319.25);
+     vec2 q=fract(vec2(elixir.x*24.,fillHeight*4.2-simmerTime*(.8+seed*1.1)+seed*14.))-.5;
+     float circle=length(q);
+     float lit=exp(-abs(circle-.12)*32.)*(.22+smoothstep(.0,.1,q.y));
+     float heat=exp(-fillHeight*3.6)+lit*seed*smoothstep(.06,.2,fillHeight)*(1.-smoothstep(.84,.95,fillHeight));
+     outgoingLight+=vec3(1.89,.46,.025)*heat;
+    }
+    #include <opaque_fragment>`)
+  }
+  return m
+ })
+ const cork=mat.wood.clone()
+ cork.color.setHex(0xe5ac6f)
+ cork.roughness=.94
+ const enamel=new T.MeshStandardMaterial({color:0xe3d4a0,roughness:.38,metalness:.22})
+ // Small curved parchment seals on the storage jars. Dye, border and
+ // alchemical mark share a material on every rack, including the side bays.
+ const seal=new T.MeshStandardMaterial({color:0xe5c790,roughness:.86})
+ seal.onBeforeCompile=shader=>{
+  shader.vertexShader='varying vec2 sealUV;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+   '#include <begin_vertex>\n sealUV=uv;')
+  shader.fragmentShader='varying vec2 sealUV;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+   #include <color_fragment>
+   vec2 p=abs(sealUV*2.-1.);
+   float border=max(p.x,p.y);
+   float mark=abs(p.x*1.54+p.y-.54);
+   float ink=max(1.-smoothstep(.045,.12,mark),1.-smoothstep(.028,.082,abs(border-.82)));
+   ink=max(ink,1.-smoothstep(.075,.16,length(p)));
+   diffuseColor.rgb*=mix(vec3(1.-.21*border),vec3(.26,.073,.032),ink);
+  `)
+ }
+ const profiles={
+  bulb:[[.48,0],[.61,.017],[.78,.064],[.91,.13],[.988,.22],[1,.29],[.967,.367],
+    [.883,.446],[.746,.514],[.503,.598],[.352,.668],[.301,.734],[.297,.84]],
+  jar:[[.79,0],[.913,.017],[.988,.055],[1,.119],[.992,.55],[.966,.618],[.91,.66],
+    [.68,.705],[.543,.726],[.508,.762],[.508,.84]],
+  cone:[[.81,0],[.933,.019],[.996,.06],[.988,.115],[.933,.18],[.373,.632],
+    [.315,.704],[.31,.84]],
+  measure:[[.87,0],[.946,.018],[.986,.059],[.99,.12],[1,.82],[1.018,.865]]
+ }
+ const shapes=['bulb','jar','cone','bulb','jar']
+ function flask(parent,x,y,z,kind,r,h,form,stoppered=true){
+  const seed=Math.abs(Math.sin(x*34.7+y*114.26+z*239.5)*4521.31)%1
+  const shelf=!form
+  form??=shapes[Math.floor(seed*shapes.length)]
+  const measure=form==='measure',hot=form==='boiler',held=form==='pour'
+  const bottle=group(parent,x,y,z)
+  const body=profiles[form]??profiles.bulb
+  const neck=body.at(-1)[0],wall=measure?.054:.072
+  const segments=shelf?16:hot?44:28
+  function surface(material,rows,level=0){
+   const points=rows.map(([radius,height])=>new T.Vector2(radius*r,height*h))
+   const g=new T.LatheGeometry(points,segments)
+   const {position,uv}=g.attributes
+   if(level)for(let j=0;j<position.count;j++)
+    uv.setXY(j,uv.getX(j)+(hot?2:0),Math.min(1,Math.max(0,(position.getY(j)/h-.055)/(level-.055))))
+   if(measure&&material===glass){
+    // A raised pouring lip on the far edge of the rolled rim.
+    for(let j=0;j<position.count;j++){
+     const a=2*Math.PI*uv.getX(j)
+     const spout=Math.max(0,Math.cos(a+1.62))**32*Math.max(0,position.getY(j)/h-.76)
+     position.setXYZ(j,position.getX(j)-spout*r*1.27,position.getY(j)+spout*h*.23,position.getZ(j))
+    }
+    g.computeVertexNormals()
+   }
+   const object=mesh(bottle,g,material)
+   object.castShadow=material===cork
+   return object
+  }
+  const lip=measure?.054:.103
+  const rim=[[neck+lip*.74,.868],[neck+lip,.886],[neck+lip,.908],[neck+lip*.68,.922],
+   [neck,.925],[neck-wall,.907],[neck-wall,.865]]
+  // Continue through the mouth and back down the inside wall to the
+  // raised floor. This also leaves a hollow bore under the seated cork.
+  const inside=body.slice(2).reverse().map(([a,b])=>[a-wall,Math.max(.052,b)])
+  surface(glass,[[0,.019],...body,...rim,...inside,[body[0][0]-.12,.055],[0,.071]])
+  function radiusAt(level){
+   const i=body.findIndex(point=>point[1]>=level)
+   const [a,b]=body[i-1],[c,d]=body[i]
+   return a+(c-a)*(level-b)/(d-b)
+  }
+  const level=hot?.384:measure?.476:form==='jar'?.328+.241*seed:.239+.187*seed
+  const edge=radiusAt(level)-wall-.009
+  const contents=[[0,.074],[body[0][0]-.135,.058],
+    ...body.filter(([,b])=>b>.06&&b<level).map(([a,b])=>[a-wall-.009,b])]
+  if(held){
+   // The bulb tilts in the worker's palm. Keep the free surface level
+   // in world space and show it through the far wall above the waterline.
+   const moving=liquids[kind].clone()
+   moving.name='Pouring tincture'
+   moving.side=T.DoubleSide
+   moving.onBeforeCompile=shader=>{
+    shader.vertexShader='varying float depthInBulb;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+     #include <begin_vertex>
+     depthInBulb=(modelMatrix*vec4(position-vec3(0.,.104,0.),0.)).y;`)
+    shader.fragmentShader='varying float depthInBulb;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+     if(depthInBulb>.006)discard;
+     float line=exp(-abs(depthInBulb-.006)*145.);
+     outgoingLight=outgoingLight*.13+diffuseColor.rgb*(gl_FrontFacing?.21:.64)+vec3(.17,.66,.46)*line;
+     #include <opaque_fragment>`)
+   }
+   surface(moving,[[0,.074],...body.slice(2).map(([a,b])=>[a-wall-.01,b]),[neck-wall-.01,.919]])
+  }else{
+   // The liquid climbs the wall, then curves down to a flat centre.
+   surface(liquids[kind],[...contents,[edge,level],[edge*.97,level+.005],
+     [edge*.913,level-.009],[edge*.792,level-.014],[0,level-.014]],level+.005)
+  }
+  if(!measure){
+   surface(mat.brass,[[neck+.022,.771],[neck+.032,.774],[neck+.032,.792],[neck+.022,.796]])
+   if(stoppered){
+    surface(cork,[[neck-wall-.016,.845],[neck-wall-.004,.916],[neck+.018,.932],
+     [neck+.023,1.005],[neck-.019,1.022],[0,1.022]])
+    if(hot||seed>.72)surface(mat.copper,[[neck+.034,.947],[neck+.034,.967]])
+   }
+  }
+  if(form==='jar'&&stoppered){
+   const paper=new T.LatheGeometry([.259,.507].map(b=>new T.Vector2((radiusAt(b)+.01)*r,b*h)),12,
+    (shelf?seed*.54-.27:-.62)-.561,1.122)
+   mesh(bottle,paper,seal).castShadow=false
+  }else if(measure||form==='cone'&&!shelf){
+   // Enamel graduations follow the glass rather than floating on a card.
+   for(let j=0;j<7;j++){
+    const a=.18+j*(measure?.091:.066),span=j%2?.245:.51
+    const curve=new T.LatheGeometry([a,a+.013].map(b=>new T.Vector2((radiusAt(b)+.009)*r,b*h)),6,-.57,span)
+    mesh(bottle,curve,enamel).castShadow=false
+   }
+  }
+  if(!held&&!hot){
+   const center=bottle.localToWorld(new T.Vector3(0,.003,0))
+   footprints.push({center,r,color:liquids[kind].color})
+  }
+  return y+(level-.01)*h
+ }
+ const footprints=[]
+ function groundGlass(){
+  // A single draw for all contact shadows and pools of refracted light.
+  const material=new T.ShaderMaterial({transparent:true,depthWrite:false,
+   vertexShader:`varying vec2 q; varying vec3 hue;
+    void main(){
+     q=uv*2.-1.;hue=instanceColor;
+     gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+    }`,
+   fragmentShader:`varying vec2 q;varying vec3 hue;
+    void main(){
+     float shadow=.81*(1.-smoothstep(.38,.84,length(q)));
+     float crescent=exp(-abs(length(q-vec2(.29,-.16))-.46)*15.)*smoothstep(.21,.64,q.x);
+     gl_FragColor=vec4(mix(vec3(.013,.005,.003),hue*1.42,crescent),max(shadow,crescent*.5));
+     #include <tonemapping_fragment>
+     #include <colorspace_fragment>
+    }`})
+  const marks=new T.InstancedMesh(new T.PlaneGeometry(1,1),material,footprints.length)
+  const dummy=new T.Object3D()
+  dummy.rotation.x=-Math.PI/2
+  for(const [i,{center,r,color}] of footprints.entries()){
+   dummy.position.copy(center)
+   dummy.scale.setScalar(r*3.04)
+   dummy.updateMatrix()
+   marks.setMatrixAt(i,dummy.matrix)
+   marks.setColorAt(i,color)
+  }
+  scene.add(marks)
+ }
+ return {flask,setOverview,groundGlass}
 }
