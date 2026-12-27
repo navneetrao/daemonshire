@@ -54,7 +54,7 @@ async function addSession(path,src,root,found,status){
 }
 const assets=Object.fromEntries(['tower.js','interiors.js','diorama.js','stars.png','forge.png','lab.png','dock.png','gnomes.png','trades.png','rook.png','props.png','rest.png','brewers.png','honors.png'].map(name=>['/'+name,name]))
 for(const name of ['three.module.min.js','rooms.js','tower-shell.js','tower-foundation.js','tower-camera.js','tower-routes.js','tower-birds.js','tower-effects.js','observatory-dome.js','observatory.js','skyport.js','alchemy.js','room-night.jpg','room-sunset.jpg','room-wood.jpg',
- 'forge.js','forge-kit.js','forge-hall.js','forge-hearth.js','forge-stations.js','forge-workers.js','forge-floor.jpg','forge-stone.jpg','forge-metal.jpg','forge-vista.jpg'])assets['/'+name]=name
+ 'forge.js','forge-kit.js','forge-hall.js','forge-hearth.js','forge-stations.js','gnome-head.js','forge-workers.js','forge-floor.jpg','forge-stone.jpg','forge-metal.jpg','forge-vista.jpg'])assets['/'+name]=name
 Object.assign(assets,{'/activity.js':'activity.js','/':'index.html','/app.js':'app.js','/parse.js':'parse.js','/style.css':'style.css'})
 return async(req,res)=>{
   const end=(n,obj)=>{res.writeHead(n,{'Content-Type':'application/json'});res.end(JSON.stringify(obj))}

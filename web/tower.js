@@ -246,7 +246,11 @@ export function replayTour(records,duration){
  return {peak,length,sample,offset}
 }
 
-export function initTower(surface,c,selector){
+function loadTowerRenderer(){
+ return import('./rooms.js').then(module=>module.createRoomRenderer(lensColor))
+}
+
+export function initTower(surface,c,selector,loadRenderer=typeof WebGL2RenderingContext==='undefined'?null:loadTowerRenderer){
  const art=['stars.png','dock.png','forge.png','lab.png','gnomes.png','trades.png','rook.png','props.png','rest.png','brewers.png','honors.png'].map(src=>{
    const img=document.createElement('img');img.src=src;return img
  })
@@ -257,8 +261,9 @@ export function initTower(surface,c,selector){
  const doors=[[452,219],[156,223],[430,217],[174,208]].map(([x,y],n)=>
    [rooms[n][0]+x,rooms[n][1]+y])
  const model=selector?createCutaway(c,rooms,art,selector):null
+ if(selector?.value==='classic')selector.onchange()
  let view=null,lastView
- const interiors=[],requested=new Set()
+ const interiors=[],pending=new Set()
  let renderer,roomActive=false,hovered,overview,travel
  const animateTravel=!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
  function pickRoom(x,y){
@@ -266,15 +271,19 @@ export function initTower(surface,c,selector){
    return roomActive?view.focusedRoom:view.pick(x,y)
  }
  function roomLabel(index){return index===-1?'tower':roomNames[index]}
+ function usePainting(index,error){
+   interiors[index]=null
+   console.warn('Using the painted '+roomLabel(index)+'.',error)
+ }
  function loadRoom(index){
-   if(interiors[index]||requested.has(index)||typeof WebGL2RenderingContext==='undefined')return
-   requested.add(index)
-   renderer??=import('./rooms.js').then(module=>module.createRoomRenderer())
+   if(!loadRenderer||interiors[index]!==undefined||pending.has(index))return
+   pending.add(index)
+   renderer??=loadRenderer()
    renderer.then(engine=>engine.load(index)).then(room=>{
      interiors[index]=room
      if(index===-1)room.interiors.forEach((value,n)=>interiors[n]=value)
      else if(model.enabled)loadRoom(-1)
-   }).catch(error=>console.warn('Using the painted '+roomLabel(index)+'.',error))
+   }).catch(error=>usePainting(index,error)).finally(()=>pending.delete(index))
  }
  const crew=new Map(),entryTimes=rooms.map(()=>0)
  let previousFrame=false,roomHits=[],walkTime=0,pendingJump=false,pendingOpening=false
@@ -292,6 +301,7 @@ export function initTower(surface,c,selector){
  }
  function fit(){magnify(0)}
  function medalAt(x,y){
+   if(!view&&model?.enabled)return -1
    if(overview){
      const i=overview.badgeAt(x,y)
      return badges[i]>=0?i:-1
@@ -361,6 +371,29 @@ export function initTower(surface,c,selector){
    }
  }
  function box(x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h)}
+ // Start the selected hall while the paintings decode. Nothing behind the
+ // loading mark should respond to clicks before the first rendered frame.
+ function drawLoading({left=0,top=0,bottom=0}={}){
+   if(!model?.enabled)return
+   loadRoom(model.focusedRoom)
+   view=overview=null;hits=[];roomHits=[]
+   const w=surface.clientWidth,h=surface.clientHeight
+   const x=(w+left)/2,y=(h+top-bottom)/2
+   c.save()
+   const sky=c.createRadialGradient(x,y,0,x,y,max(1,w*.58,h*.78))
+   sky.addColorStop(0,'#211e30');sky.addColorStop(1,'#090b15')
+   box(0,0,w,h,sky)
+   c.translate(x,y)
+   const glint=animateTravel?sin(performance.now()*.003)*.18:0
+   for(const side of [-1,1]){
+     box(side<0?-68:12,0,56,1,'#ae855374')
+     box(side<0?-31:12,0,19,1,'#dbaf70a8')
+   }
+   c.globalAlpha=.8+glint
+   c.rotate(PI/4)
+   box(-5,-5,10,10,'#dfb270');box(-3,-3,6,6,'#312438');box(-1.5,-1.5,3,3,'#f1d397')
+   c.restore()
+ }
  function dot(x,y,r,col,ry=r){c.fillStyle=col;c.beginPath();c.ellipse(x,y,r,ry,0,0,PI*2);c.fill()}
  function light(x,y,r,col){
    const g=c.createRadialGradient(x,y,0,x,y,r)
@@ -849,6 +882,11 @@ export function initTower(surface,c,selector){
      if(u===1)travel=null
    }
    const key=travel?-1:viewKey,room3D=interiors[key]
+   if(!room3D&&pending.has(key)){
+     if(moments)badges=moments.earned
+     drawLoading({left,top,bottom})
+     return
+   }
    const layout=view?.layout(width,height,t,delta)
    k=layout?layout.scale*zoom:min(width/1180,height/766)
    cx=left+width/2;cy=top+height/2
@@ -985,8 +1023,7 @@ export function initTower(surface,c,selector){
        result=room3D.draw({width,height,angles:view.angles(),t,occupants,crossings,travel,
          zoom:travel?.zoom??zoom,panX:travel?.panX??panX,panY:travel?.panY??panY})
      }catch(error){
-       console.warn('Using the painted '+roomLabel(key)+'.',error)
-       interiors[key]=undefined
+       usePainting(key,error)
        travel=null
      }
      if(result){
@@ -1048,7 +1085,7 @@ export function initTower(surface,c,selector){
    canvas.width=canvas.height=96
    canvas.getContext('2d').drawImage(art[10],slot%3*512,floor(slot/3)*512,512,512,0,0,96,96)
  }
- return {enterRoom(n){if(model?.focusedRoom===-1)model.open(n)},overview:()=>{fit();model?.open(-1)},magnify,fit,get zoom(){return zoom},controls,drawStage,paintMedal,reset(){clearCrew();clearEffects();pendingJump=true;pendingOpening=false;t=walkTime=0},ready:()=>art.every(a=>a.complete!==false),valid:()=>art.every(a=>a.naturalWidth!==0)}
+ return {enterRoom(n){if(model?.focusedRoom===-1)model.open(n)},overview:()=>{fit();model?.open(-1)},magnify,fit,get zoom(){return zoom},controls,drawLoading,drawStage,paintMedal,reset(){clearCrew();clearEffects();pendingJump=true;pendingOpening=false;t=walkTime=0},ready:()=>art.every(a=>a.complete!==false),valid:()=>art.every(a=>a.naturalWidth!==0)}
 }
 
 // Use the replay's own seating rules so a jump lands on visible groups.

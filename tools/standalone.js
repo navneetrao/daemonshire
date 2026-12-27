@@ -3,7 +3,7 @@ const read=name=>readFileSync('web/'+name,'utf8')
 // A self-contained module keeps the WebGL code lazy even under file://.
 const moduleURL=js=>'data:text/javascript;base64,'+Buffer.from(js).toString('base64')
 const engine=moduleURL(read('three.module.min.js'))
-const parts=['forge-kit','forge-hall','forge-hearth','forge-stations','forge-workers',
+const parts=['forge-kit','forge-hall','forge-hearth','forge-stations','gnome-head','forge-workers',
   'observatory-dome','observatory','skyport','forge','alchemy','tower-shell','tower-foundation','tower-camera','tower-routes','tower-birds','tower-effects']
 const rooms=moduleURL([
   "import * as T from '"+engine+"'",

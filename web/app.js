@@ -815,7 +815,11 @@ const ticks=$('ticks'),ctx=ticks.getContext('2d')
 let bars=[]
 function frame(ts){
   const delta=Math.max(0,Math.min(.1,(ts-prev)/1000));prev=ts
-  if(!tower.ready()){requestAnimationFrame(frame);return}
+  if(!tower.ready()){
+    tower.drawLoading(stageInsets)
+    requestAnimationFrame(frame)
+    return
+  }
   if(!tower.valid()){$('status').textContent='Tower artwork unavailable. Reopen the full package.';return}
   updateCamera()
   const smart=tour&&$('speed').value==='fit'

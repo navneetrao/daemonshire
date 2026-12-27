@@ -707,12 +707,12 @@ export function buildSkyport(kit){
     hand.rotation.set(0,0,a+PI/2)
    }
   }else if(i===1){
-   // Place the eyecup on the right goggle, then solve both forearms to
+   // Place the eyecup at the right eye, then solve both forearms to
    // fixed points along the telescope as the lookout sweeps the horizon.
    torso.rotation.set(.02,.144*sin(.758*t),0)
    head.rotation.set(-.231+.057*sin(.82*t),.15*sin(.758*t),.025)
    tool.quaternion.copy(torso.quaternion).multiply(head.quaternion)
-   tool.position.set(-.092,.072,.305).applyQuaternion(head.quaternion).add(head.position)
+   tool.position.set(-.113,.043,.319).applyQuaternion(head.quaternion).add(head.position)
     .applyQuaternion(torso.quaternion).add(torso.position)
    right.position.set(-.061,-.029,.132).applyQuaternion(tool.quaternion).add(tool.position)
    left.position.set(.107,-.144,.338).applyQuaternion(tool.quaternion).add(tool.position)

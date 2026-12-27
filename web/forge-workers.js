@@ -1,3 +1,5 @@
+import {sculptGnome} from './gnome-head.js'
+
 // A worn, mottled finish for the leather and cloth. Reuse one repeat tile
 // across all articulated parts. Its coordinates live in the bind pose.
 let wearMap
@@ -14,7 +16,7 @@ function weathering(T) {
     return row(j)*(1-fy)+row(j+1)*fy
   }
   for (let y = 0; y < width; y++) for (let x = 0; x < width; x++) {
-    const luma = Math.min(255, 209 + noise(x,y,16)*86 + noise(x,y,8)*64 + noise(x,y,2)*76 + noise(x,y,1)*89)
+    const luma = Math.min(255, 226 + noise(x,y,16)*44 + noise(x,y,8)*32 + noise(x,y,2)*58 + noise(x,y,1)*71)
     data.set([luma,luma,luma,255], (y*width+x)*4)
   }
   wearMap = new T.DataTexture(data, width, width)
@@ -39,53 +41,79 @@ export function createRoomWorker(T, slot, room = {}) {
     return g
   }
   const torso = joint(), head = joint(torso), tool = joint(), hammer = joint()
+  // Teal and copper keep the same provider colours as the paintings.
+  // Each pair has its own felt, thread, hair, whiskers, skin, blush and glass.
   const outfits = [
-    [0x913e29, 0xc2754c, 0x873813, 0xc36a2b, 0xd48a5d],
-    [0x275457, 0x619187, 0x786054, 0xc5a68a, 0xc88055],
-    [0x265662, 0x6b9695, 0x847064, 0xe1c6a3, 0xb36f4a],
-    [0x59446e, 0xa08ba5, 0x45291d, 0xa16d47, 0x9f593e],
-    [0x65653c, 0xb0ac65, 0xb66b35, 0xf1b965, 0xe5a579],
+    [0x197585,0x86b7a1,0xb6a28b,0xfff5df,0xf5b17f,0xf18a65,0x4598ac],
+    [0xc05522,0xefad53,0x923512,0xffae54,0xf4af80,0xef8061,0x60849f],
+    [0x20657c,0x7db5bd,0x958071,0xf6dbc0,0xc47b56,0xd06d4c,0x899ebe],
+    [0xb8441d,0xe9974a,0x7b2b12,0xf4944d,0xcc7a51,0xd46548,0x62a88f],
+    [0x22756c,0x9fc3aa,0xb7ac9e,0xfff5e6,0xe49e6b,0xec815e,0x5a98bb],
+    [0xdd7324,0xffcc75,0xaa4118,0xffc381,0xeda979,0xed7f5b,0x9285af]
   ]
   for (const colors of outfits)
     colors.push(new T.Color(colors[2]).lerp(new T.Color(colors[3]),.36).getHex())
-  const [hood, piping, beard, strand, skin, midtone] = outfits[slot]
+  const [hood, piping, beard, strand, skin, blush, lens, midtone] = outfits[slot]
   // Preserve identity when the same worker climbs the stairs, crosses
   // the bridge and takes up a different station's tools. Only re-tint
   // the affected vertex ranges when a rig changes hands.
-  let look = slot
+  let look = slot, glassHue
   const wardrobe = []
-  function dress(identity) {
-    const next = identity % outfits.length
-    if (look === next) return
+  function dress(identity,provider,lensHue) {
+    const index = Math.abs(identity)%outfits.length
+    const next = provider==='Codex'?index-index%2:provider==='Claude Code'?index-index%2+1:index
+    if (look === next && glassHue === lensHue) return
     for (const {attribute,start,dye,wear} of wardrobe) {
       tint.setHex(outfits[next][dye])
+      // Tint the smoked glass with the same session colour as the journal.
+      if (dye === 6 && lensHue) tint.multiplyScalar(.26).add(glass.set(lensHue).multiplyScalar(.32))
       for (let j = 0; j < wear.length; j++)
         attribute.setXYZ(start+j, tint.r*wear[j], tint.g*wear[j], tint.b*wear[j])
       attribute.needsUpdate = true
     }
     look = next
+    glassHue = lensHue
   }
   const leather = 0x623a28, dark = 0x301f1a, edging = 0x99603b, linen = 0xd3b697
-  const brass = 0xdba658, iron = 0x4d4844, steel = 0xa39f91, hot = 0xff962c
+  const brass = 0xf2b754, iron = 0x514c4a, steel = 0xc9bfaa, hot = 0xff962c
   const matte = new T.MeshStandardMaterial({ vertexColors: true, roughness: .86, map: weathering(T),
-    bumpMap: wearMap, bumpScale: .007 })
-  const metal = new T.MeshStandardMaterial({ vertexColors: true, metalness: .58, roughness: .36 })
+    bumpMap: wearMap, bumpScale: .004 })
+  const metal = new T.MeshStandardMaterial({ vertexColors: true, metalness: .48, roughness: .34 })
+  const portrait = new T.MeshStandardMaterial({vertexColors:true,roughness:.63})
+  // A warm reflected fill in the shadows keeps cheeks and eyelids visible
+  // under the brim. Cool grazing light separates tufts of hair from leather.
+  for(const m of [matte,metal,portrait]){
+    m.onBeforeCompile=shader=>{
+      const face=m===portrait
+      shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+        float edge = pow(1.0 - clamp(dot(normal,normalize(vViewPosition)),0.0,1.0),3.0);
+        outgoingLight += diffuseColor.rgb * (vec3(${face?'0.27,0.19,0.16':'0.137,0.133,0.14'}) +
+          edge*vec3(${face?'0.5,0.21,0.16':'0.26,0.35,0.48'}));
+        // Retain detail when the work light is just below the beard.
+        float peak = max(max(outgoingLight.r,outgoingLight.g),outgoingLight.b);
+        outgoingLight /= 1.0 + 0.17*max(0.0,peak-0.66);
+        #include <opaque_fragment>
+      `)
+    }
+    m.customProgramCacheKey=()=>m===portrait?'gnome-skin':'gnome-gear'
+  }
   const heat = new T.MeshStandardMaterial({ vertexColors: true, emissive: 0xff5c09, emissiveIntensity: 2.6 })
   const batches = new Map()
   const ball = new T.SphereGeometry(1, 10, 7), block = new T.BoxGeometry()
   const rod = new T.CylinderGeometry(1, 1, 1, 8)
-  const scratch = v(), normal = v(), tint = new T.Color()
+  const scratch = v(), normal = v(), tint = new T.Color(), glass = new T.Color()
   let seed = 7621 + slot
   const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296)
   function add(bone, color, shape, at, size, rotation) {
-    const finish = color === hot ? heat : [brass, iron, steel].includes(color) ? metal : matte
+    const finish = color === hot ? heat : [brass, iron, steel,lens].includes(color) ? metal :
+      color===skin||color===blush ? portrait : matte
     if (!batches.has(bone)) batches.set(bone, new Map())
     const batch = batches.get(bone)
     if (!batch.has(finish)) batch.set(finish, { p: [], n: [], c: [], i: [], uv: [], dyes: [] })
     const { p, n, c, i, uv } = batch.get(finish)
     const start = p.length / 3
     tint.setHex(color)
-    const { position, normal: normals, shade } = shape.attributes
+    const { position, normal: normals, shade, flow } = shape.attributes
     const dye = outfits[slot].indexOf(color)
     const shades = dye < 0 ? null : new Float32Array(position.count)
     if (shades) batch.get(finish).dyes.push({start,dye,wear:shades})
@@ -102,9 +130,10 @@ export function createRoomWorker(T, slot, room = {}) {
       }
       if (at) scratch.add(at)
       p.push(scratch.x, scratch.y, scratch.z)
-      if (finish === matte) uv.push(1.6*scratch.x + scratch.z, 1.6*scratch.y - scratch.z)
+      if (flow) uv.push(flow.getX(k),flow.getY(k))
+      else if (finish === matte) uv.push(1.6*scratch.x + scratch.z, 1.6*scratch.y - scratch.z)
       n.push(normal.x, normal.y, normal.z)
-      const wear = (.84 + rand() * .29) * (shade ? shade.getX(k) : 1)
+      const wear = (finish===portrait ? .98+rand()*.04 : .91+rand()*.17) * (shade ? shade.getX(k) : 1)
       if (shades) shades[k] = wear
       c.push(tint.r * wear, tint.g * wear, tint.b * wear)
     }
@@ -166,141 +195,225 @@ export function createRoomWorker(T, slot, room = {}) {
   }
 
   // Boot welts, turned-down cuffs, wool breeches and split stance.
+  // Small fittings share the existing cloth and metal batches. Open ends
+  // on the stitches are buried in the leather at both ends of each seam.
+  const chestnut = 0x905132, saddle = 0xb97441, welt = 0xce925e
+  const tack = new T.SphereGeometry(1, 5, 3)
+  const thread = new T.CylinderGeometry(1, 1, 1, 5, 1, true)
+  function stud(b, color, at, r) {
+    add(b, color, tack, v(...at), v(r,r,r))
+  }
+  function stitch(b, color, a, z, r) {
+    const d = v(...z).sub(v(...a))
+    add(b, color, thread, v(...a).lerp(v(...z),.5), v(r,d.length(),r),
+      new T.Quaternion().setFromUnitVectors(up,d.normalize()))
+  }
+  function eyelet(b, at, radius, wire, rotation) {
+    add(b, brass, new T.TorusGeometry(radius,wire,4,12), v(...at), null, rotation)
+  }
   const limbs = [-1, 1].map(side => {
     const leg = joint(), upper = joint(), lower = joint(), hand = joint()
     const stagger = slot === 2 || slot === 1 || slot === 4 ? .175 : .075
     leg.rotation.y = side * .19
-    loft(leg, 0x211818, [[.01,.112,.186,.045],[.048,.125,.204,.048],[.064,.118,.201,.048]])
-    loft(leg, 0x513526, [[.05,.12,.201,.048],[.104,.125,.195,.045],[.146,.116,.167,.028],
-      [.185,.101,.11,-.015],[.23,.108,.115,-.014],[.245,.096,.106,-.014,0,.5],
-      [.31,.118,.124,-.012],[.355,.107,.108,-.009]], 16, .028)
-    loft(leg, dark, [[.265,.12,.128,-.01],[.316,.128,.135,-.01],[.335,.115,.123,-.01]])
-    box(leg, brass, [side * .091,.291,.078], [.047,.041,.025], side * .7)
-    for (let n = 0; n < 3; n++)
-      bar(leg, edging, [-.06,.145 + .023*n,.135 - .024*n], [.06,.149 + .023*n,.134 - .024*n], .009)
-    loft(leg, 0x443832, [[.303,.105,.113],[.356,.129,.142,.018],[.39,.118,.136,.024,0,.6],
-      [.45,.14,.153,.039],[.52,.135,.154,.029-side*stagger*.25],[.57,.156,.168,.011-side*stagger*.38,-side*.02],
-      [.77,.183,.177,-side*stagger*.75,-side*.075],[.84,.137,.15,-side*stagger,-side*.079]], 16, .04)
+    // A separate heel and a raised toe break the shadow under the instep.
+    loft(leg, dark, [[.003,.114,.088,-.079],[.065,.123,.093,-.072]], 10)
+    loft(leg, 0x32221c, [[.007,.133,.145,.142],[.028,.149,.161,.142],
+      [.039,.151,.234,.067],[.059,.149,.234,.064]], 16)
+    loft(leg, edging, [[.043,.151,.237,.067],[.055,.155,.238,.068],
+      [.07,.148,.23,.066]], 16)
+    loft(leg, 0x77402a, [[.056,.148,.229,.065],[.104,.146,.223,.061],
+      [.147,.135,.204,.055],[.176,.117,.164,.024,0,.86],[.196,.115,.135,.008],
+      [.221,.127,.129,-.009],[.242,.115,.124,-.013,0,.54],
+      [.277,.126,.138,-.01],[.34,.121,.131,-.009]], 16, .019)
+    loft(leg, 0x925536, [[.066,.14,.129,.165],[.092,.146,.135,.164],
+      [.135,.134,.125,.163],[.171,.097,.091,.163],[.184,.049,.055,.162]], 14)
+    for (const k of [-1,1]) {
+      stitch(leg, edging, [k*.126,.08,.094], [k*.095,.155,.121], .008)
+      stitch(leg, edging, [k*.095,.155,.121], [0,.186,.134], .008)
+    }
+    loft(leg, dark, [[.218,.128,.141,-.009],[.238,.139,.148,-.009],
+      [.304,.135,.145,-.009],[.318,.128,.136,-.009]], 14)
+    loft(leg, leather, [[.236,.142,.15,-.009],[.295,.142,.151,-.009]], 14)
+    // The buckle sits on the outside of the boot, visible in profile.
+    const angle = side*.57
+    const gilt = 0xf4b453
+    box(leg, gilt, [side*.077,.266,.12], [.126,.075,.022], angle)
+    box(leg, dark, [side*.085,.266,.132], [.088,.044,.015], angle)
+    box(leg, gilt, [side*.102,.266,.133], [.058,.013,.014], angle)
+    stud(leg, gilt, [-side*.049,.265,.134], .012)
+    loft(leg, 0x45503b, [[.302,.119,.117],[.344,.148,.157,.012],[.368,.134,.151,.02,0,.53],
+      [.402,.166,.173,.022],[.442,.176,.177,.021],[.498,.153,.164,.03-side*stagger*.25,0,.83],
+      [.56,.173,.182,.015-side*stagger*.38,-side*.02],[.77,.183,.177,-side*stagger*.75,-side*.075],
+      [.84,.137,.15,-side*stagger,-side*.079]], 16, .056)
+    loft(leg, hood, [[.311,.13,.133],[.321,.14,.143],[.352,.149,.154,.015],
+      [.36,.138,.151,.019]], 14, .034)
+    loft(leg, piping, [[.315,.137,.14],[.324,.144,.146]], 14)
 
     // Both arm segments run from zero to .35 along local +Y. The solver below
     // chooses the elbow plane from the working hand, also during the backswing.
-    loft(upper, linen, [[-.074,.056],[0,.122],[.044,.131],[.07,.119,.119,0,0,.75],
-      [.139,.125],[.183,.099,.101,0,0,.55],[.201,.116],[.245,.105],[.26,.099,.099,0,0,.5],
-      [.301,.111],[.337,.09],[.36,.064]], 16, .055)
-    loft(upper, 0xe8ceb0, [[.243,.106],[.256,.118],[.271,.114],[.28,.109,.109,0,0,.67],[.31,.118],[.325,.105]], 16, .032)
-    loft(lower, skin, [[-.052,.058],[0,.086],[.076,.094],[.151,.084],[.233,.062],[.328,.056]], 12, .022)
-    loft(lower, leather, [[.204,.076],[.216,.083],[.243,.078],[.267,.067],[.297,.077],[.333,.065]])
-    ring(lower, edging, [0,.225,0], .08, .009)
-    ring(lower, dark, [0,.306,0], .072, .009)
+    loft(upper, linen, [[-.096,.053],[0,.137],[.047,.151],[.084,.129,.126,.005,0,.61],
+      [.111,.143,.137,-.004],[.155,.137],[.181,.114,.122,0,0,.52],
+      [.202,.134,.133,.004],[.246,.121],[.272,.112,.119,0,0,.61],
+      [.318,.117],[.369,.09],[.387,.057]], 16, .059)
+    loft(upper, 0xf9dfb9, [[.217,.122],[.237,.141,.142,.004],[.257,.144,.139,.006],
+      [.275,.126,.128,.002,0,.53],[.292,.142,.142,-.003],[.322,.139,.141,-.008],
+      [.338,.124,.132,-.004],[.351,.104,.109,0,0,.68]], 16, .037)
+    loft(lower, skin, [[-.061,.061],[.008,.103],[.066,.109],[.143,.093],
+      [.198,.079],[.333,.06]], 14, .018)
+    // The glove narrows above the wrist, with its welt turned back on itself.
+    loft(lower, 0x6d3825, [[.177,.087],[.185,.105],[.212,.101],[.241,.082,.082,0,0,.75],
+      [.268,.086],[.285,.082,.082,0,0,.63],[.311,.092],[.353,.075]], 14, .024)
+    loft(lower, edging, [[.18,.1],[.191,.109],[.202,.104]], 14)
+    loft(lower, dark, [[.27,.089],[.277,.093],[.29,.093],[.297,.088]], 14)
 
     // Palm and curled finger pads wrap a shaft pointing down the local Z axis.
-    oval(hand, leather, [.029*side,0,0], [.074,.081,.094])
-    for (let n = -1; n <= 1; n++) {
-      oval(hand, 0x835032, [-.011*side,-.03,n*.044], [.064,.044,.027])
-      oval(hand, edging, [-.05*side,-.009,n*.044], [.027,.038,.024])
+    oval(hand, leather, [.03*side,0,0], [.084,.094,.102])
+    const knuckle = new T.SphereGeometry(1,7,5)
+    for (let n = 0; n < 4; n++) {
+      const z = (n-1.5)*.046, h = n === 0 ? .86 : 1
+      add(hand, n%2 ? 0x84482c : 0x8d5132, knuckle, v(-.012*side,-.04*h,z), v(.076,.051*h,.027))
+      add(hand, chestnut, knuckle, v(-.065*side,-.015,z), v(.029,.043*h,.026))
     }
-    oval(hand, 0xa0663c, [-.014*side,.049,.022], [.073,.038,.037], -.43*side)
+    oval(hand, 0x9d5f39, [-.021*side,.055,.023], [.084,.048,.043], -.43*side)
     return { side, stagger, leg, upper, lower, hand, shoulder: v(), elbow: v(), bend: v(), axis: v() }
   })
 
-  // The dark apron overlaps the legs. The shorter jerkin moves with the chest.
+  // The apron is cut in three layers. The dark wrap shows through the
+  // splits in the chestnut front and back skirts when the worker strides.
   const apron = joint()
-  loft(apron, 0x513627, [[.37,.402,.266,.021],[.403,.405,.27,.023],
-    [.58,.356,.263,.03],[.733,.33,.242],[.865,.303,.216]], 26, .039)
-  loft(apron, 0x83523a, [[.383,.408,.272,.021],[.398,.409,.275,.022]], 26, .039)
-  loft(torso, 0x3a2a23, [[-.048,.291,.225],[.096,.318,.249],[.22,.326,.234],
-    [.355,.373,.243],[.447,.38,.204],[.51,.30,.162],[.545,.172,.141]], 20, .027)
-  loft(torso, leather, [[.011,.245,.134,.126],[.187,.234,.12,.131],
-    [.309,.207,.12,.13],[.35,.195,.086,.169]], 18, .026)
-  loft(torso, dark, [[-.017,.321,.254],[.001,.34,.264],[.082,.336,.261],[.096,.316,.253]])
-  box(torso, brass, [0,.04,.265], [.126,.081,.02])
-  box(torso, leather, [0,.04,.28], [.09,.052,.016])
-  box(torso, brass, [.02,.04,.292], [.066,.014,.009])
-  ring(torso, brass, [0,.248,-.254], .053, .012, true)
-  for (const s of [-1, 1]) {
-    bar(torso, dark, [s*.172,.297,.215], [s*.255,.489,.104], .039)
-    ring(torso, brass, [s*.183,.312,.222], .035, .009, true)
-    // The reverse of the apron is visible at the rear bench and water trough.
-    bar(torso, leather, [s*.222,.466,-.17], [s*.119,.36,-.233], .031)
-    bar(torso, leather, [s*.119,.36,-.233], [s*.036,.286,-.25], .031)
-    bar(torso, leather, [s*.037,.215,-.247], [s*.217,.063,-.204], .026)
-    for (let i = 0; i < 3; i++)
-      oval(torso, brass, [s*(.155+.026*i),.112-.022*i,-.24+.005*i], [.011,.011,.01])
-    bar(torso, edging, [s*.107,-.026,-.251], [s*.107,.106,-.24], .017)
-    for (let i = 0; i < 3; i++)
-      oval(torso, brass, [s*(.105+.058*i),.043,.253-.023*i], [.012,.012,.01])
-    // Belt pockets with folded flaps, studs and a pair of punches.
-    const x = s*.335
-    loft(torso, leather, [[-.172,.059,.073,.033,x],[-.139,.09,.107,.03,x],
-      [.002,.076,.095,.03,x],[.036,.082,.096,.03,x]], 10, .03)
-    oval(torso, edging, [x,-.003,.063], [.088,.056,.086])
-    oval(torso, brass, [x,-.024,.144], [.016,.016,.012])
-    if (s > 0) for (let i = 0; i < 2; i++) {
-      bar(torso, iron, [.298+i*.047,-.126,.166], [.286+i*.056,.126,.157], .016)
-      bar(torso, brass, [.286+i*.056,.09,.157], [.286+i*.056,.117,.157], .022)
+  loft(apron, 0x65402b, [[.432,.428,.271,.017],[.457,.431,.277,.017],
+    [.612,.383,.269,.025],[.738,.343,.249],[.867,.315,.227]], 24, .041)
+  loft(apron, edging, [[.436,.434,.278,.017],[.458,.435,.28,.017]], 24, .041)
+  for (const front of [-1,1]) {
+    // Let the hem drop forward in a shallow point. A thin, lighter
+    // binding follows the cut edge rather than circling the legs.
+    function flap(u,t) {
+      const a = u*(.863-.077*t) + (front>0 ? .065 : -.046)
+      const drop = (.077*(1-Math.abs(u)**1.55)+.014*sin(4*a))*(1-t)
+      const fold = (.011*cos(8*a+t)+.009*sin(5*a))*(1-.81*t)
+      return [front*sin(a)*(.449-.105*t+fold), .419+.424*t-drop,
+        .02*(1-t)+front*cos(a)*(.307-.044*t+fold)]
+    }
+    function piece(color,lo,hi,bottom,top,cols,rows,offset=0,rounding=0) {
+      const p=[], inds=[], shade=[]
+      for(let j=0;j<=rows;j++)for(let k=0;k<=cols;k++){
+        const u=lo+(hi-lo)*k/cols
+        const t=bottom+(top-bottom)*j/rows+rounding*(2*k/cols-1)**4*(1-j/rows)
+        const [x,y,z]=flap(u,t)
+        p.push(x,y,z+front*offset)
+        shade.push((.95+.14*cos(7*u+t))*(t>.91 ? .76 : 1))
+        if (!j||!k) continue
+        const i=j*(cols+1)+k
+        inds.push(i-cols-2,i-cols-1,i-1,i-cols-1,i,i-1)
+      }
+      const g = new T.BufferGeometry()
+      g.setAttribute('position',new T.Float32BufferAttribute(p,3))
+      g.setAttribute('shade',new T.Float32BufferAttribute(shade,1))
+      g.setIndex(inds)
+      g.computeVertexNormals()
+      add(apron,color,g)
+    }
+    piece(front>0?chestnut:0x82462b,-1,1,0,1,14,5)
+    piece(saddle,-1,1,.014,.058,14,1,.004)
+    if(front>0){
+      // A folded patch pocket with a darker gusset, bound lip and snaps.
+      piece(leather,-.81,-.045,.394,.816,8,4,.012,.077)
+      piece(0xa66236,-.787,-.067,.419,.785,8,4,.023,.065)
+      piece(saddle,-.807,-.047,.725,.813,8,1,.028)
+      for(const u of [-.68,-.17]){
+        const snap=flap(u,.742)
+        snap[2]+=.031
+        stud(apron,brass,snap,.016)
+      }
+    }
+    for(const s of [-1,1]){
+      piece(saddle,s<0?-1:.954,s<0?-.954:1,0,1,1,5,.005)
+      const corner=flap(.86*s,.101)
+      corner[2]+=front*.009
+      stud(apron,brass,corner,.018)
+      const trim=[[.69,.121],[.806,.121],[.861,.177],[.861,.261]]
+      let last
+      for(const [u,t] of trim){
+        const point=flap(s*u,t)
+        point[2]+=front*.008
+        if(last)stitch(apron,brass,last,point,.005)
+        last=point
+      }
+      for(let j=0;j<3;j++){
+        const a=flap(s*(.18+.222*j),.08),b=flap(s*(.286+.222*j),.08)
+        a[2]+=front*.007;b[2]+=front*.007
+        stitch(apron,welt,a,b,.004)
+      }
     }
   }
+  loft(torso, 0x593322, [[-.048,.291,.225],[.096,.318,.249],[.22,.335,.241],
+    [.355,.376,.246],[.447,.38,.204],[.51,.30,.162],[.545,.172,.141]], 20, .028)
+  loft(torso, 0x80442a, [[.011,.262,.134,.126],[.187,.241,.143,.131],
+    [.309,.221,.139,.13],[.35,.212,.097,.165]], 18, .036)
+  loft(torso, dark, [[-.029,.321,.252],[-.013,.355,.284],[.084,.351,.279],[.104,.316,.253]], 20)
+  loft(torso, leather, [[-.004,.357,.286],[.077,.355,.282]], 20)
+  box(torso, brass, [0,.038,.288], [.152,.094,.029])
+  box(torso, dark, [0,.038,.302], [.115,.057,.019])
+  box(torso, brass, [.028,.038,.316], [.082,.015,.012])
+  eyelet(torso, [0,.248,-.26], .056, .012)
+  for (const s of [-1, 1]) {
+    bar(torso, edging, [s*.172,.297,.226], [s*.255,.489,.104], .041)
+    eyelet(torso, [s*.183,.312,.24], .035, .009)
+    // The reverse of the apron is visible at the rear bench and water trough.
+    bar(torso, chestnut, [s*.222,.466,-.17], [s*.119,.36,-.237], .035)
+    bar(torso, chestnut, [s*.119,.36,-.237], [s*.036,.286,-.25], .035)
+    bar(torso, chestnut, [s*.037,.215,-.247], [s*.217,.063,-.204], .031)
+    for (let i = 0; i < 3; i++)
+      stud(torso, brass, [s*(.155+.026*i),.112-.022*i,-.249+.004*i], .013)
+    bar(torso, edging, [s*.107,-.026,-.276], [s*.107,.106,-.259], .021)
+    for (let i = 0; i < 3; i++)
+      stud(torso, brass, [s*(.103+.066*i),.039,.279-.028*i], .015)
+    // Flapped, gusseted tool pouches. Brass-tipped punches stand proud
+    // of one pocket and a ring of keys hangs at the opposite hip.
+    const x = s*.359
+    loft(torso, 0x794128, [[-.204,.067,.068,.031,x+s*.035],[-.18,.092,.116,.031,x+s*.025],
+      [-.022,.087,.108,.03,x],[.034,.076,.096,.03,x]], 12, .024)
+    loft(torso, saddle, [[-.079,.088,.108,.041,x+s*.014],[-.056,.096,.114,.042,x+s*.009],
+      [.003,.095,.111,.036,x],[.036,.076,.095,.035,x]], 12, .012)
+    stud(torso, brass, [x+s*.007,-.036,.156], .021)
+    for(const k of [-1,1])
+      stitch(torso, edging,[x+s*.043,-.176,.031+k*.113],[x+s*.022,-.069,.031+k*.112],.007)
+    if (s > 0) for (let i = 0; i < 2; i++) {
+      bar(torso, iron, [.343+i*.047,-.115,.076], [.337+i*.066,.154,.094], .018)
+      bar(torso, brass, [.34+i*.066,.095,.09], [.337+i*.066,.15,.094], .025)
+    } else {
+      eyelet(torso, [x+.082,-.067,.182],.047,.012)
+      for (let i=0;i<2;i++) {
+        const a=x+.071+i*.026, b=a-.038+i*.067
+        stitch(torso, steel,[a,-.108,.185],[b,-.224,.195],.012)
+        box(torso, brass,[b-.013,-.208,.192],[.038,.036,.019])
+      }
+    }
+  }
+  // Keep the hanging clock wheel against the apron when the gnome bends
+  // over a bench. Its plane follows the curve of the leather underneath.
+  const wheel = v(.181,.579,.297)
+  const tilt = new T.Quaternion().setFromEuler(new T.Euler(-.104,.412,0,'YXZ'))
+  const onWheel = (x,y,z=0) => v(x,y,z).applyQuaternion(tilt).add(wheel)
+  box(apron, leather, [.178,.767,.251], [.081,.144,.056], .41)
+  stud(apron, brass, [.187,.739,.287], .017)
+  stitch(apron, brass,[.187,.739,.287],onWheel(0,.107).toArray(),.011)
+  eyelet(apron,onWheel(0,.113).toArray(),.022,.008,tilt)
+  eyelet(apron,wheel.toArray(),.086,.015,tilt)
+  for(let i=0;i<12;i++){
+    const a=PI*i/6
+    const rotation=new T.Quaternion().setFromAxisAngle(v(0,0,1),-a).premultiply(tilt)
+    add(apron,brass,block,onWheel(.103*sin(a),.103*cos(a)),v(.027,.032,.027),rotation)
+    if(i%2===0) stitch(apron,brass,wheel.toArray(),onWheel(.086*sin(a),.086*cos(a)).toArray(),.009)
+  }
+  bar(apron,brass,onWheel(0,0,-.018).toArray(),onWheel(0,0,.022).toArray(),.029)
+  stud(apron,iron,onWheel(0,0,.022).toArray(),.014)
   loft(torso, hood, [[.424,.24,.18,-.056],[.455,.349,.199,-.057],[.491,.323,.206,-.046],
     [.52,.291,.186,-.041],[.572,.262,.181,-.037],[.615,.211,.177,-.009]], 20, .047)
 
-  // Sculpted hood leans back behind the ears. The loose folds taper into a tail.
-  loft(head, hood, [[-.237,.035,.031,-.284,.078],[-.204,.121,.09,-.235,.058],
-    [-.118,.228,.153,-.166,.037],[-.047,.264,.198,-.102,.018],
-    [.089,.275,.241,-.055],[.149,.269,.249,-.015],[.217,.245,.242,-.023],
-    [.264,.191,.201,-.052],[.298,.135,.148,-.102,.013],[.313,.032,.032,-.16,.048]], 24, .034)
-  oval(head, skin, [0,.011,.064], [.216,.229,.196])
-  const raised = slot === 1 || slot === 2
-  const lensY = raised ? .14 : .061
-  loft(head, hood, [[.121,.246,.248,-.016],[.138,.266,.262,-.013],
-    [.165,.266,.257,-.011],[.184,.245,.242,-.016]], 28, .017)
-  loft(head, dark, [[.121,.272,.266,-.024],[.131,.276,.271,-.024],
-    [.157,.276,.269,-.024],[.16,.27,.266,-.024]], 28, .015)
-  box(head, brass, [.015,.14,-.3], [.086,.059,.02])
-  box(head, leather, [.015,.14,-.314], [.059,.034,.011])
-  for (const s of [-1, 1]) {
-    oval(head, skin, [s*.216,.006,.041], [.051,.082,.036], -s*.48)
-    oval(head, 0x9a4b32, [s*.228,.005,.074], [.024,.041,.013], -s*.48)
-    oval(head, skin, [s*.105,-.022,.196], [.084,.064,.045])
-    bar(head, dark, [s*.142,lensY,.24], [s*.238,lensY+.025,.024], .028)
-    bar(head, brass, [s*.198,lensY+.011,.114], [s*.207,lensY+.014,.094], .032)
-    if (raised) {
-      oval(head, dark, [s*.079,.044,.251], [.022,.014,.012])
-      oval(head, strand, [s*.085,.077,.244], [.064,.017,.022], s*.16)
-    }
-    const x = s*.085, z = raised ? .218 : .254
-    bar(head, iron, [x,lensY,z-.042], [x,lensY,z+.016], .084)
-    ring(head, brass, [x,lensY,z+.02], .074, .0125, true)
-    oval(head, 0x112630, [x,lensY,z+.018], [.065,.064,.021])
-    oval(head, 0xa0bfc0, [x-.024,lensY+.027,z+.036], [.021,.008,.006], .49)
-  }
-  bar(head, brass, [-.031,lensY+.008,.267], [.031,lensY+.008,.267], .013)
-  oval(head, 0xce8057, [0,-.009,.266], [.073,.061,.065])
-  for (const s of [-1, 1]) oval(head, 0x803d27, [s*.031,-.04,.311], [.012,.008,.009])
-
-  // Layered locks have independent bends, tapered ends, a lighter ridge and
-  // two brass bindings. At a distance they make one irregular beard silhouette.
-  const length = [1,.8,1.14,.69,.92][slot]
-  for (let j = -3; j <= 3; j++) {
-    const x = j*.049, end = -(.36 - Math.abs(j)*.042 + rand()*.044)*length
-    const curl = x*.81+.018*sin(j*4+slot), z = .265-.009*j*j
-    loft(head, j % 2 === 0 ? beard : midtone, [[end,.005,.007,z+.039,curl],
-      [end+.055,.033,.03,z+.026,curl-.012],[end*.52,.045,.047,z+.002,x+.008],
-      [-.081,.055,.066,z-.043,x],[-.025,.034,.054,z-.052,x]], 10, .063)
-    loft(head, strand, [[end+.026,.003,.004,z+.057,curl],
-      [end*.58,.011,.014,z+.045,x+.015],[-.086,.015,.016,z+.018,x+.008]], 7, .05)
-    if (Math.abs(j) === 2)
-      bar(head, brass, [curl-.012,end+.042,z+.028], [curl-.012,end+.077,z+.021], .038)
-  }
-  for (const s of [-1, 1]) {
-    oval(head, strand, [s*.081,-.077,.273], [.098,.046,.047], -s*.45)
-    oval(head, beard, [s*.159,-.121,.221], [.059,.038,.047], -s*.83)
-  }
-  // A rolled seam follows the hood down into the scarf at the nape.
-  for (const s of [-1, 1]) {
-    bar(head, piping, [s*.212,.157,.096], [s*.257,.073,.017], .012)
-    bar(head, piping, [s*.257,.073,.017], [s*.243,-.076,-.022], .012)
-    bar(torso, piping, [s*.314,.471,-.119], [s*.11,.445,-.24], .015)
-  }
+  const animateFace=sculptGnome({T,head,joint,add,oval,bar,box,ring,loft,hood,piping,
+    beard,strand,midtone,skin,blush,lens,brass,steel,iron,leather,dark,edging})
+  for(const s of [-1,1])bar(torso,piping,[s*.314,.471,-.119],[s*.11,.445,-.24],.015)
 
   const strikeZ = Math.hypot(.51,.77)
   const hammerYaw = Math.atan2(.34, strikeZ - .53)
@@ -431,8 +544,9 @@ export function createRoomWorker(T, slot, room = {}) {
       }
     }
   }
-  function update(t, {waiting = false, moving = false, stridePhase = t*7, identity = slot} = {}) {
-    dress(identity)
+  function update(t, {waiting = false, moving = false, stridePhase = t*7, identity = slot,provider,lensHue} = {}) {
+    dress(identity,provider,lensHue)
+    animateFace(t,identity,moving)
     const working = !waiting && !moving
     const stride = moving ? sin(stridePhase) : 0
     const breath = sin(t*2+slot)*.009
@@ -453,6 +567,9 @@ export function createRoomWorker(T, slot, room = {}) {
       }
       if (working) room.pose(slot,t,rig)
     } else poseForge(t, working, waiting, moving, stride)
+    // Counter the forward lean at the neck. Upward gazes through the
+    // Observatory eyepiece and Skyport spyglass keep their exact angle.
+    head.rotation.x-=.49*Math.max(0,torso.rotation.x+head.rotation.x-.056)
     for (const limb of limbs) {
       const {side, stagger, leg, hand} = limb
       const step = side*stride

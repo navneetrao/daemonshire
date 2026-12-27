@@ -77,7 +77,9 @@ function contactShadow(){
 
 // All four interiors share a context, lighting pass, and texture cache.
 // A focused room and its live opening use the same scene and animated rig.
-export function createRoomRenderer(){
+export function createRoomRenderer(lensColor=()=>undefined){
+ function appearance(e){return [e.agent,e.src,lensColor(e.agent)]}
+ function outfit(e){return {identity:e.agent,provider:e.src,lensHue:lensColor(e.agent)}}
  const canvas=document.createElement('canvas')
  const context=canvas.getContext('webgl2',{antialias:true,preserveDrawingBuffer:true,alpha:false})
  if(!context)throw new Error('WebGL 2 is unavailable')
@@ -177,7 +179,7 @@ export function createRoomRenderer(){
      if(context.isContextLost())return null
      const [yaw,tilt]=angles
      const cache=output?opening:main
-     const cast=occupants.map(p=>[p.slot,p.e.agent,!!p.e.waiting,!!p.e.offDuty,p.moving,p.outbound]).join(':')
+     const cast=occupants.map(p=>[p.slot,appearance(p.e),!!p.e.waiting,!!p.e.offDuty,p.moving,p.outbound]).join(':')
      const key=[revision,width,height,yaw,tilt,zoom,panX,panY,output?.width,cast,effects.revision].join(':')
      const elapsed=t-cache.time
      if((output||lastScene===scene)&&cache.key===key&&elapsed>=0&&
@@ -228,11 +230,11 @@ export function createRoomRenderer(){
        }
        worker.shadow.position.copy(worker.root.position)
        worker.shadow.position.y+=.012
-       worker.update(t,{moving,identity:e.agent,waiting:e.waiting||e.offDuty,stridePhase:distance*(outbound?-4.6:4.6)})
+       worker.update(t,{moving,...outfit(e),waiting:e.waiting||e.offDuty,stridePhase:distance*(outbound?-4.6:4.6)})
        const {x,y,z}=worker.root.position
        if(y<-.85)continue
        const [left,bottom,depth]=project(x,y,z,width,height)
-       const [right,top]=project(x,y+1.88,z,width,height)
+       const [right,top]=project(x,y+2.15,z,width,height)
        points.push({slot:i,moving,x:(left+right)/2,y:bottom,s:bottom-top,e,depth})
      }
      effects.update(t,occupants,(slot,e,x,y,z)=>{
@@ -293,9 +295,9 @@ export function createRoomRenderer(){
        worker.root.position.set(x,y,z)
        worker.shade.position.set(x,y+.016,z)
        worker.root.rotation.y=direction*PI/2
-       worker.update(t,{moving:true,stridePhase:x*direction*5.68,identity:e.agent})
+       worker.update(t,{moving:true,stridePhase:x*direction*5.68,...outfit(e)})
        const [u,v]=layout.project(x,y,z)
-       const [,head]=layout.project(x,y+1.526,z)
+       const [,head]=layout.project(x,y+2.15*.81,z)
        points.push({inside:-1,moving:true,e,x:u,y:v,s:v-head})
      }
    }
@@ -320,8 +322,8 @@ export function createRoomRenderer(){
      const layout=towerProjection(options)
      const {roomSize,roomPoint}=layout
      const key=[revision,width,height,...angles,zoom,panX,panY,travel?.room,travel?.fraction,
-       ...interiors.map(room=>room.effects.revision),...crossings.map(p=>[p.e.agent,p.x,p.direction,p.lower]),
-       ...occupants.flatMap((list,n)=>list.map(p=>[n,p.slot,p.e.agent,!!p.e.waiting,!!p.e.offDuty,p.moving,p.outbound]))].join(':')
+       ...interiors.map(room=>room.effects.revision),...crossings.map(p=>[appearance(p.e),p.x,p.direction,p.lower]),
+       ...occupants.flatMap((list,n)=>list.map(p=>[n,p.slot,appearance(p.e),!!p.e.waiting,!!p.e.offDuty,p.moving,p.outbound]))].join(':')
      if(lastScene===shell&&previous===key&&t>=last&&t-last<1/64){
        for(const p of points)if(p.inside>=0)p.e=occupants[p.inside].find(a=>a.slot===p.slot).e
        return {points,layout}

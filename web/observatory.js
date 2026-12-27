@@ -843,7 +843,7 @@ export function buildObservatory(kit) {
     torso.rotation.set(.231,0,0)
     head.rotation.set(.122,.058*sin(t*1.35),0)
     if(i===0){
-      // Align one goggle with the ocular while adjusting the fine focus.
+      // Align one eye with the ocular while adjusting the fine focus.
       torso.rotation.x=.135
       head.rotation.set(-inclination-.135,0,.026*sin(t))
       const a=focusAngle(t)

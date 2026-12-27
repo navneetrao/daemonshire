@@ -8,7 +8,7 @@ import {buildStations} from '../web/forge-stations.js'
 import {createRoomWorker} from '../web/forge-workers.js'
 
 const engine='three.module.min.js'
-const modules=[engine,'rooms.js','tower-shell.js','tower-foundation.js','tower-camera.js','tower-routes.js','tower-birds.js','tower-effects.js','observatory-dome.js','observatory.js','skyport.js','alchemy.js','forge.js','forge-kit.js','forge-hall.js','forge-hearth.js','forge-stations.js','forge-workers.js']
+const modules=[engine,'rooms.js','tower-shell.js','tower-foundation.js','tower-camera.js','tower-routes.js','tower-birds.js','tower-effects.js','observatory-dome.js','observatory.js','skyport.js','alchemy.js','forge.js','forge-kit.js','forge-hall.js','forge-hearth.js','forge-stations.js','gnome-head.js','forge-workers.js']
 const textures=['room-night.jpg','room-wood.jpg','forge-floor.jpg','forge-stone.jpg','forge-metal.jpg']
 const asset=name=>readFileSync(new URL('../web/'+name,import.meta.url))
 
