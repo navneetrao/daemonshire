@@ -127,8 +127,8 @@ function arrangeTower(actors){
 $('monitor').onclick=()=>{
   expanded=!expanded
   document.body.classList.toggle('expanded',expanded)
-  $('monitor').textContent=expanded?'Close journal':'Journal'
-  $('monitor').setAttribute('aria-pressed',String(expanded))
+  $('monitor').textContent=expanded?'Collapse Journal':'Expand Journal'
+  $('monitor').setAttribute('aria-expanded',String(expanded))
   activityUI.expand(expanded)
   measureStage()
   if(expanded)document.querySelector('aside').scrollTop=0
@@ -208,23 +208,23 @@ function labelScene(){
   lastIndex=-1;seeked=true
 }
 let resumeReport=false
+function metric(list,name,value){
+  const row=document.createElement('div'),label=document.createElement('dt'),num=document.createElement('dd')
+  label.textContent=name
+  num.textContent=value.toLocaleString()
+  row.append(label,num);list.append(row)
+}
 function showReport(){
   resumeReport=playing;play(false)
   const counts=new Map(totals)
   if(demo)counts.delete('Busiest day')
-  function metric(list,name){
-    const row=document.createElement('div'),label=document.createElement('dt'),num=document.createElement('dd')
-    label.textContent=name
-    num.textContent=counts.get(name).toLocaleString()
-    row.append(label,num);list.append(row)
-  }
   $('reportCounts').replaceChildren()
   for(const name of ['Recorded events','Requests','Responses']){
-    if(counts.has(name))metric($('reportCounts'),name)
+    if(counts.has(name))metric($('reportCounts'),name,counts.get(name))
     counts.delete(name)
   }
   $('metrics').replaceChildren()
-  for(const name of counts.keys())metric($('metrics'),name)
+  for(const [name,value] of counts)metric($('metrics'),name,value)
   $('honors').replaceChildren()
   let earnedCount=0
   honors.forEach(([title,description],slot)=>{
@@ -552,7 +552,12 @@ function updateMode(){
   count()
   if(!settings)return refreshIndex()
 }
-$('manual').onclick=()=>{manual=!manual;return updateMode()}
+$('manual').onclick=()=>{
+  manual=!manual
+  const updated=updateMode()
+  $(manual?'folder':provider).focus?.()
+  return updated
+}
 function range(){
   switch($('period').value){
     case 'dates':return dateRange($('from').value,$('through').value)
@@ -565,6 +570,22 @@ function sizeText(n){
   if(n<1048576)return Math.ceil(n/1024)+' KB'
   return n>=1073741824?(n/1073741824).toFixed(2)+' GB':(n/1048576).toFixed(1)+' MB'
 }
+const replayDate=new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',year:'numeric'})
+function selectionOverview({start,end},sessions,events,children,workspaces,bytes){
+  const counts=$('selectionCounts'),details=$('selectionDetails')
+  counts.replaceChildren();details.replaceChildren()
+  $('rangeHeading').textContent=start==null?'All dates':replayDate.formatRange(start,end-1)
+  const filesOnly=!sessions&&workspaces>0
+  if(filesOnly)metric(counts,'Workspaces',workspaces)
+  else metric(counts,'Sessions',sessions)
+  metric(counts,'Events',events)
+  if(sessions)metric(details,'Sub-agents',children)
+  if(sessions&&workspaces)metric(details,'Workspaces',workspaces)
+  if(bytes)metric(details,'Matching files',sizeText(bytes))
+  $('filesOnly').hidden=!filesOnly
+  $('rangeOverview').hidden=false
+  $('selection').className='spokenSummary'
+}
 function renderCalendar(){
   const grid=$('calendar'),custom=$('period').value==='dates'
   $('dates').hidden=!custom
@@ -572,11 +593,19 @@ function renderCalendar(){
   matching=[]
   let windowRange
   try{windowRange=range();monthRange($('month').value)}
-  catch{$('selection').textContent='Choose valid dates in chronological order.';count();return}
+  catch{
+    $('rangeOverview').hidden=$('groupOption').hidden=true
+    $('selection').className=''
+    $('selection').textContent='Choose valid dates in chronological order.'
+    count();return
+  }
   const {daily,helpers,matches,bytes,events}=summarize(manual?indexed.filter(f=>selected.has(f.id)):indexed,windowRange)
   const warning=replayWarning(matches.length,events)
   matching=warning?[]:matches
   const {start,end}=monthRange($('month').value)
+  const first=windowRange.start==null?null:dateKey(windowRange.start)
+  const last=first&&dateKey(windowRange.end-1)
+  const today=dateKey(Date.now())
   for(const label of ['Su','Mo','Tu','We','Th','Fr','Sa']){
     const day=document.createElement('span');day.textContent=label;grid.append(day)
   }
@@ -586,13 +615,17 @@ function renderCalendar(){
     const key=dateKey(cursor),n=daily.get(key)||0,button=document.createElement('button')
     const badge=document.createElement('b')
     const incomplete=!manual&&+cursor<=unindexedUntil
-    badge.textContent=incomplete?'…':n?n.toLocaleString():scan?'…':'–'
+    badge.textContent=incomplete?'…':n?n.toLocaleString():scan?'…':''
     const children=helpers.get(key)||0
     if(children&&!incomplete){
-      badge.textContent+=' · '+children+'↳'
+      const tally=document.createElement('span')
+      tally.className='helperTally'
+      tally.textContent=' ↳'+children.toLocaleString()
+      badge.append(tally)
       button.title=children+' sub-agent session'+(children===1?'':'s')
     }
-    if(key===dateKey(Date.now()))button.setAttribute('aria-current','date')
+    if(key===today)button.setAttribute('aria-current','date')
+    if(key===first||key===last)button.setAttribute('data-endpoint','')
     button.textContent=cursor.getDate()
     button.append(badge)
     button.className=n?'populated':''
@@ -608,7 +641,7 @@ function renderCalendar(){
     }
     grid.append(button)
   }
-  const label=windowRange.start==null?'All dates':dateKey(windowRange.start)+(dateKey(windowRange.start)===dateKey(windowRange.end-1)?'':' → '+dateKey(windowRange.end-1))
+  const label=!first?'All dates':first===last?first:first+' → '+last
   const workspaces=matches.filter(f=>f.src==='Work Mode'&&!f.child).length
   $('groupOption').hidden=!workspaces
   $('groupFiles').disabled=!$('names').checked
@@ -621,6 +654,7 @@ function renderCalendar(){
   summary.push(events.toLocaleString()+' events')
   if(workspaces&&!sessions)summary.push('File activity only · No agent identities')
   if(bytes)summary.push(sizeText(bytes)+' in matching files')
+  selectionOverview(windowRange,sessions,events,children,workspaces,bytes)
   $('selection').textContent=summary.join(' · ')
   if(!job&&!scan){
     const hint=!matches.length&&indexed.length?'No activity on the selected dates. Pick a different day or source.':indexNote
@@ -709,7 +743,7 @@ async function refreshIndex(keepAnchor=false){
     }
     signal.throwIfAborted()
     const failed=pending.filter(f=>!f.days).length
-    indexNote=!files.length?(manual?'Add JSONL files or a folder to see daily counts.':'No logs found. Try another source or choose files manually.'):'Daily session counts · Select one day or two endpoints.'+(failed?' '+failed+' files unreadable.':'')
+    indexNote=!files.length?(manual?'Add JSONL files or a folder to see daily counts.':'No logs found. Try another source or choose files manually.'):'Select a day or two dates for a range.'+(failed?' '+failed+' files unreadable.':'')
     if(files.length&&!files.some(f=>Object.keys(f.days||{}).length))indexNote='No recognized events in these logs. '+failed+' files unreadable.'
     const skipped=files.reduce((n,f)=>n+(f.skipped||0),0)
     if(skipped)indexNote+=' '+skipped+' invalid or oversized lines skipped.'

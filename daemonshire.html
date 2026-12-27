@@ -11,8 +11,6 @@ dialog{width:min(530px,95vw);color:inherit;padding:24px}dialog::backdrop{backgro
 #day{pointer-events:auto;margin-top:14px;font:13px ui-monospace,monospace}
 dialog{width:min(580px,96vw);max-height:94dvh;overflow:auto}
 dialog .row{flex-wrap:wrap;gap:8px}
-.period{margin-top:18px}
-#month{background:#122032;color:inherit;color-scheme:dark;border:1px solid #b3dafa40;border-radius:9px;padding:10px;max-width:100%}
 #filters{margin:12px 0 18px}
 #count{margin:0;letter-spacing:.4px;color:#93f3e4}
 #filters button{padding:7px 10px}
@@ -21,12 +19,7 @@ progress{width:100%;accent-color:#93f3e4}
 #list{max-height:25vh}
 #note{min-height:3em}
 #status:not(:empty){padding:8px 14px}
-.sources{display:flex;gap:5px;padding:4px;background:#030812;border-radius:12px;margin-top:9px}
-.sources button{flex:1;white-space:nowrap;background:none;border-color:transparent}
-.sources button[aria-pressed=true]{color:#93f3e4;background:#173437;border-color:#65fbe54d}
-#manual{border:0;background:none;color:#a2c3cd;padding:0;margin-bottom:14px;text-decoration:underline;text-underline-offset:4px}
 #pick,progress{margin-bottom:12px}
-#local{margin-top:22px}
 .daemonshire{background:#081e2b}
 .daemonshire header{background:linear-gradient(#061724f2,transparent)}
 .daemonshire .brand,.daemonshire h1,.daemonshire h2{font-family:Georgia,serif;color:#fff1d7}
@@ -98,7 +91,6 @@ section,body.daemonshire section{margin-top:14px;padding-top:12px;border-top:1px
 [hidden]{display:none!important}
 #dates:not([hidden]){display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
 #dates label{display:grid;gap:5px}
-#dates input{padding:8px;background:#17141a;color:#fff1d7;color-scheme:dark;border:1px solid #96764e;border-radius:6px}
 #dates small{letter-spacing:0;font:12px system-ui}
 .watching .bar :is(.track,.time,#speed,#restart),.watching #again{display:none}
 #liveNote{flex:1;line-height:1.35;color:#adf2d9;font-size:13px}
@@ -121,41 +113,9 @@ body.expanded aside #day{display:none!important}
 @media(max-width:1330px){header .brand,header svg{display:none}}
 @media(max-width:1050px){header,.steam header{padding:8px 2%;gap:4px;flex-wrap:wrap}header button,header select,#modes button{padding:7px 5px;font-size:12px}}
 @media(max-width:760px){#modes{order:-1}header i{display:none}#modes button{font-size:11px;padding:5px}header #floor{max-width:93px}}
-/* History uses the same brass palette as the journal. */
-#loader{padding:20px 24px;scrollbar-color:#916c45 #241a17}
-#loader h2{margin:0 0 10px;font-size:25px}
-#loader #month{width:158px;padding:7px;background:#211916;border-color:#916c45}
-#loader .period{margin:12px 0 8px;gap:5px}
-#loader .period button,#loader .period select{padding:7px 10px}
-#calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;font-variant-numeric:tabular-nums}
-#calendar span{font-size:11px;color:#e2bd92}
-#calendar button{padding:4px 0;display:grid;gap:1px;font-size:12px;border:1px solid transparent;background:#140f1188;color:#b7a18d;border-radius:7px}
-#calendar b{font-size:11px;color:#9b806a;font-weight:500}
-#calendar .populated{color:#fff0ce;background:#4a3329}
-#calendar .populated b{color:#9aedcf;font-weight:750}
-#calendar button[aria-pressed=true]{border-color:#b6864b;background:#54351f;color:#ffe9c2}
-#calendar button:hover,#calendar button:focus-visible{border-color:#ffe9a8;outline:1px solid #ffe9a8}
-#loader #selection{margin-top:10px;line-height:1.5;color:#ffda9c;font-size:13px;font-weight:600}
-#loader #note{min-height:1em;margin:5px 0 9px;color:#e7dac8}
-#loader .privacyText{margin:7px 0;font-size:11px}
-#loader .actions{position:sticky;bottom:-20px;background:#21191a;padding:8px 0}
-#loader #manual{padding:6px 9px;font-size:12px}
-#loader .opt{margin:7px 0;font-size:13px}
 @media(min-width:850px){.steam .brand{display:block}}
-@media(max-width:520px){#loader{padding:14px}#loader .period i{display:none}#loader #month{width:130px}#loader .period select{width:100%;max-width:none}#loader .actions{bottom:-14px}}
-
-#preferences{margin-top:8px}#preferences summary{color:#ffda9c}#loader #month{color-scheme:dark}
-#feedPaths label{display:grid;gap:6px;margin:12px 0;font-weight:600;color:#ffda9c}
-#feedPaths input{min-width:0;width:100%;padding:10px;color:#fff4de;background:#160f10;border:1px solid #88603d;border-radius:8px;font:13px ui-monospace,monospace}
-#feedPaths input::placeholder{color:#c9b496;opacity:1}
-#feedPaths label span{overflow-wrap:anywhere;color:#e5d7be;font-size:12px;font-weight:400}
-#feedPaths .row button{padding:8px 12px}
 #liveNote{overflow-wrap:anywhere}
-#feedPaths #workspaceOption{display:flex;align-items:center;gap:8px;margin-bottom:0}
-#feedPaths #workspace{width:auto}
-#workspaceHelp{margin-top:0}
 @media(max-width:800px){.watching .bar{flex-wrap:wrap}#liveNote{min-width:50%}}
-#calendar button[aria-current=date]{outline:2px solid #9aedcf;outline-offset:-2px}
 #towerSwitch:not([hidden]){display:flex;gap:2px;padding:3px;margin-top:9px;background:#130e10e8;border:1px solid #cda76966;border-radius:10px}
 #towerSwitch button{flex:1;padding:7px 3px;font-size:12px;white-space:nowrap;color:#ebd5b9;background:transparent;border:0;border-radius:7px}
 #towerSwitch button[aria-pressed=true]{background:#ffda90;color:#352113;font-weight:650}
@@ -166,7 +126,6 @@ body.expanded aside #day{display:none!important}
 }
 
 #coverage{margin-top:8px;color:#ffda9c;font-size:12px;line-height:1.45}
-#markerHelp textarea{width:100%;font:13px/1.45 system-ui;color:#fce4bd;background:#201619;border:1px solid #946c4e;border-radius:8px;padding:8px}
 #agentPeak,#filePeak,#nextHelper{margin-top:9px;color:#9aedcf;padding:6px 9px;font-size:12px}
 @media(max-width:959px),(max-height:644px){
   #agentPeak:not([hidden]),#filePeak:not([hidden]),#nextHelper:not([hidden]),#coverage:not([hidden]){display:block;max-width:210px;background:#24191bef;padding:6px;border-radius:6px}
@@ -404,7 +363,7 @@ aside #towerSwitch button[aria-pressed=true]{background:#f7d79a;color:#302212}
 }
 
 /* Shared dialog chrome, with a fixed header and filters above the activity list. */
-.steam :is(#history,#report){
+.steam :is(#history,#report,#loader){
   padding:24px;max-height:94dvh;overflow:auto;overscroll-behavior:contain;
   color:#f4eddf;border:1px solid #dbb87a66;border-radius:16px;
   background:radial-gradient(ellipse 90% 240px at 86% 0,#32394b7d,transparent),
@@ -412,16 +371,16 @@ aside #towerSwitch button[aria-pressed=true]{background:#f7d79a;color:#302212}
   box-shadow:inset 0 1px #ffe0ac17,0 22px 90px #030512a6;
   scrollbar-width:thin;scrollbar-color:#b2b4d340 transparent;
 }
-:is(#history,#report)::backdrop{background:#050713ac;backdrop-filter:blur(6px)}
-:is(#history,#report) h2{font:500 29px/1.12 Georgia,serif;letter-spacing:-.7px;margin:5px 0 0;color:#fff0d4}
-:is(#history,#report) .dismiss{
+:is(#history,#report,#loader)::backdrop{background:#050713ac;backdrop-filter:blur(6px)}
+:is(#history,#report,#loader) h2{font:500 29px/1.12 Georgia,serif;letter-spacing:-.7px;margin:5px 0 0;color:#fff0d4}
+:is(#history,#report,#loader) .dismiss{
   display:grid;place-items:center;width:32px;height:32px;padding:0;flex:none;
   border:1px solid #e8dcc928;background:#ffffff06;border-radius:8px;color:#ede6db;font-size:15px;
 }
-:is(#history,#report) .dismiss:hover,#history .pageControls button:enabled:hover{background:#ffe2ab14;border-color:#ffd28c80}
+:is(#history,#report,#loader) .dismiss:hover,#history .pageControls button:enabled:hover{background:#ffe2ab14;border-color:#ffd28c80}
 #history{width:min(830px,96vw)}
-#history .dialogTitle{align-items:flex-start;margin-bottom:20px}
-#history .dialogTitle small{display:block;color:#dfbc83;font:600 10px/1.4 system-ui;letter-spacing:1.35px}
+:is(#history,#loader) .dialogTitle{align-items:flex-start;margin-bottom:20px}
+:is(#history,#loader) .dialogTitle small{display:block;color:#dfbc83;font:600 10px/1.4 system-ui;letter-spacing:1.35px}
 .searchBox{position:relative;flex:1 1 260px;min-width:0}
 .searchBox svg{position:absolute;left:11px;top:10px;width:17px;height:17px;color:#acb3c8;pointer-events:none}
 #history .historyFilters :is(#search,select){height:38px;background:#10121c;border:1px solid #d6dbff33;border-radius:8px;color:#e9eaf1}
@@ -441,7 +400,7 @@ aside #towerSwitch button[aria-pressed=true]{background:#f7d79a;color:#302212}
 #history .pageControls button{background:#ffffff05;color:#ebd4ac}
 #history .pageControls button:disabled{opacity:.4;cursor:default}
 @media(max-width:620px){
-  .steam :is(#history,#report){padding:16px}
+  .steam :is(#history,#report,#loader){padding:16px}
   .searchBox,#history .pageControls p{flex-basis:100%}
   #history .historyFilters select{flex:1}
   #history #rows{max-height:clamp(144px,94dvh - 315px,520px)}
@@ -495,6 +454,140 @@ aside #towerSwitch button[aria-pressed=true]{background:#f7d79a;color:#302212}
   #reportCounts dt{font-size:11px}
   .reportEnd{flex-direction:column;align-items:stretch;gap:12px}
 }
+
+/* History keeps the dates next to the selection totals. The same dialog
+   becomes a single column for Live settings and session path editing. */
+#loader{width:min(924px,96vw);font-variant-numeric:tabular-nums}
+#loader:has(#historyOptions[hidden]){width:min(644px,96vw)}
+#loader .dialogTitle{border-bottom:1px solid #dfbf8b35;padding-bottom:17px}
+#loader h3{margin:0;color:#ffedcb;font:500 19px/1.3 Georgia,serif;letter-spacing:-.25px}
+#loader .replayGrid{display:grid;gap:18px 24px;grid-template-columns:minmax(0,1fr) 306px;
+  grid-template-rows:auto auto 1fr;grid-template-areas:"dates source" "dates summary" "dates privacy"}
+#loader #historyOptions{display:contents}
+#loader .sourceChoice{grid-area:source;min-width:0}
+#loader .datePicker{grid-area:dates;border-right:1px solid #dfbf8b30;padding-right:24px;min-width:0;container-type:inline-size}
+#loader .selectionPanel{grid-area:summary;min-width:0}
+#loader #preferences{grid-area:privacy;min-width:0}
+#loader .replayGrid:has(#historyOptions[hidden]){display:block}
+#loader :is(button:not(.primary,.dismiss),select,input:not([type=checkbox]),textarea){
+  background:#10121c;color:#eef0f6;border:1px solid #d6dbff30;
+  border-radius:8px;padding:8px 11px;font:500 12.5px system-ui;color-scheme:dark;
+}
+#loader :is(button:not(.primary,[aria-pressed=true]):enabled:hover,select:hover,input:not([type=checkbox]):hover){
+  background:#ffffff0d;border-color:#e3bd87a3;
+}
+#loader :is(#manual,#editFolders){
+  font:500 12px/1.4 system-ui;color:#f1c887;background:none;padding:4px 0;border:none;text-decoration:none;margin:0;
+}
+#loader :is(#manual,#editFolders):hover{color:#ffe0ac;text-decoration:underline;text-underline-offset:3px}
+#loader #local{margin:0}
+#loader .sources{
+  display:flex;gap:3px;padding:3px;margin-top:10px;
+  background:#0e111a;border:1px solid #dfbf8b33;border-radius:9px;
+}
+#loader .sources button{flex:1;padding:8px 5px;white-space:nowrap;border:none;border-radius:6px;background:transparent;color:#ced2df}
+#loader .sources button[aria-pressed=true]{background:#f5d59c;color:#302212;font-weight:650}
+#loader .period{gap:6px;margin:0 0 13px}
+#loader .period :is(select,button,input){height:36px}
+#loader #month{width:155px;min-width:0;padding-inline:8px}
+#loader .period button{width:33px;padding:0;font:21px/1 Georgia,serif;color:#f3cf95}
+#calendar{
+  display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center;
+}
+#calendar>span{font-size:11px;font-weight:550;color:#b6bccc}
+#calendar>span:nth-child(-n+7){padding:1px 0 5px}
+#loader #calendar button{
+  display:grid;position:relative;place-content:center;min-width:0;min-height:47px;
+  padding:4px 0;gap:2px;background:#0d10196b;border:1px solid #c9d0f309;color:#a4abbd;
+  font-size:13px;line-height:1.25;font-variant-numeric:tabular-nums;
+}
+#calendar b{font-size:10.5px;color:#8e96a9;font-weight:500;min-height:1.25em;white-space:nowrap}
+@container (max-width:460px){
+  #loader .helperTally{display:none}
+}
+#loader #calendar .populated{background:#7ad9ca10;border-color:#88d7ce2b;color:#f4f1e9}
+#calendar .populated b{color:#95e4cf}
+#loader #calendar button[aria-pressed=true]{background:#efbc751e;border-color:#e4b873aa;color:#ffe1a8}
+#calendar [aria-pressed=true] b{color:#f5cf90}
+#loader #calendar [aria-current=date]::after{
+  content:'';position:absolute;top:6px;right:6px;background:#8fe9d3;width:5px;height:5px;border-radius:50%;
+}
+#loader #calendar button[data-endpoint]{background:#f6d59b;color:#33200e;border-color:#ffe7ba}
+#calendar button[data-endpoint] b{color:#57380e;font-weight:650}
+#loader #calendar button[data-endpoint]::after{background:#7d571e}
+#loader #calendar button:is(:hover,:focus-visible){border-color:#fee3a9;box-shadow:inset 0 0 0 1px #ffdc9088}
+#loader #dates{margin:10px 0 0;gap:12px}
+#loader #dates label{flex:1;min-width:0;border:none;padding:0;color:#c1c5d2}
+#loader #dates input{min-width:0;width:100%;padding:6px}
+#loader .calendarKey{display:flex;justify-content:space-between;gap:8px;color:#abb1c3;font-size:11.5px;margin-top:12px}
+.calendarKey span:first-child::before{
+  content:'';display:inline-block;border-radius:50%;width:6px;height:6px;vertical-align:1px;margin-right:6px;background:#95e4cf;
+}
+#loader .selectionPanel{border-block:1px solid #dfbf8b30;padding:16px 0}
+#selection{color:#ffe3b0;font-size:13px}
+#rangeOverview dl{margin:0;color:#c7c9d5;font-size:12px}
+#rangeOverview dd{margin:0;color:#fff3de}
+#rangeOverview #selectionCounts{display:grid;grid-template-columns:1fr 1fr;margin-top:14px}
+#selectionCounts div{display:flex;flex-direction:column-reverse;gap:3px}
+#selectionCounts div+div{padding-left:20px;border-left:1px solid #dfbf8b30}
+#selectionCounts dd{font-size:26px;font-weight:550;letter-spacing:-.03em;line-height:1.15}
+#selectionCounts div:first-child dd{color:#ffd597}
+#rangeOverview #selectionDetails:not(:empty){display:grid;gap:8px;margin-top:17px}
+#selectionDetails div{display:flex;justify-content:space-between;gap:12px}
+#selectionDetails dd{font-weight:550}
+#filesOnly{font-size:12px;color:#f0cda0}
+#loader input[type=checkbox]{accent-color:#f8d699;flex:none;margin:2px 0}
+#loader .opt{display:flex;align-items:flex-start;gap:8px;margin:12px 0 0;padding:0;font-size:12px;line-height:1.4;color:#e0e2ec}
+#loader #groupOption{margin-top:15px}
+#loader .privacyText{margin:9px 0 0;color:#aab2c5;font-size:11.5px;line-height:1.5}
+#loader summary{color:#f2cd95;font-size:13px;margin:0;line-height:1.45}
+#loader #progress{margin:12px 0 0;height:6px;accent-color:#eec784}
+#loader #note{margin:14px 0 15px;min-height:1.35em;color:#c1c6d4;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+#loader .actions{
+  position:sticky;bottom:-24px;z-index:1;gap:8px;margin:0 -4px -4px;padding:15px 4px 4px;
+  background:#131620;border-top:1px solid #dfbf8b38;box-shadow:0 20px #131620;
+}
+#loader #import{background:#f5d59c;border-color:#ffdda3;color:#302212;font-weight:600}
+#loader #import:enabled:hover{background:#ffe5b7}
+#loader #import:disabled{opacity:.48;cursor:default}
+#loader #pick{margin:0}
+#pick button{flex:1}
+#loader #filters{margin:12px 0 0}
+#loader #filters button{padding:5px 8px;font-size:12px}
+#loader #count{font:12px system-ui;color:#b9c3d6}
+#loader #list{margin:0;max-height:150px;scrollbar-width:thin;overflow-wrap:anywhere}
+#loader #list label{padding:7px 0;color:#c4cad9}
+#loader #reviewFiles{margin-top:10px}
+#feedPaths label:not(.opt){display:grid;gap:6px;padding:0;margin:14px 0;border:none;font-weight:600;color:#ffddac}
+#loader #feedPaths :is(input[type=text],textarea){min-width:0;width:100%;font:13px ui-monospace,monospace}
+#feedPaths input::placeholder{color:#a3a8bc}
+#feedPaths label span{overflow-wrap:anywhere;color:#c4cada;font-size:12px;font-weight:400}
+#feedPaths .row,#loader #markerHelp,#feedPaths:not([hidden])~#preferences{margin-top:14px}
+#feedPaths p{color:#c6ccda}
+@media(min-width:851px) and (max-height:760px){
+  #loader #calendar button{min-height:40px;padding-block:3px}
+  #loader .dialogTitle{padding-bottom:13px;margin-bottom:16px}
+}
+@media(max-width:850px){
+  #loader{width:min(570px,96vw)}
+  #loader .replayGrid{grid-template-columns:100%;grid-template-rows:auto;gap:16px;grid-template-areas:"source" "dates" "summary" "privacy"}
+  #loader .datePicker{border-right:0;padding-right:0}
+  #loader #calendar button{min-height:41px}
+  #loader #local .sources{margin-top:6px}
+}
+@media(max-width:620px){
+  #loader .actions{bottom:-16px;padding-top:11px}
+  #loader #import{padding:10px 11px}
+  #loader #manual{max-width:43%;text-align:left}
+  #loader #calendar{gap:3px}
+  #loader #calendar button{font-size:12px;border-radius:6px}
+  #calendar b{font-size:10px}
+  #loader .period{gap:5px;justify-content:center}
+  #loader .period i{display:none}
+  #loader #period{width:100%;max-width:none}
+  #loader #month{width:auto;flex:1}
+  #loader #calendar [aria-current=date]::after{top:4px;right:4px;width:4px;height:4px}
+}
 </style>
 <!-- The MIT License
 
@@ -527,11 +620,11 @@ THE SOFTWARE.
 <option value="classic">2D Tower</option>
 </select>
 <button id="folders" hidden>Session paths</button>
-<button id="monitor" aria-pressed="false">Journal</button>
+<button id="monitor" aria-expanded="false" aria-controls="journal">Expand Journal</button>
 <button id="reportBtn">Report</button>
 <div id="modes" role="group" aria-label="Session mode"><button id="liveMode" aria-pressed="false">Live</button><button id="historyMode" aria-pressed="false">History</button><button id="demoMode" aria-pressed="false">Demo</button></div><button class="primary" id="open" hidden>Choose dates</button></header>
 <button id="leaveStage" hidden title="Restore controls · Escape">Exit full view</button>
-<aside aria-labelledby="title">
+<aside id="journal" aria-labelledby="title">
 <svg class="skyline" aria-hidden="true" viewBox="0 0 130 95" fill="none" stroke="currentColor" stroke-width=".85" stroke-linejoin="round" stroke-linecap="round">
   <path d="M10 80 33 53l7 9 18-23 14 18 14-9 28 26 20-24M13 86l21-19 7 2 9-12 9 8 16-9 8 5 24-17 26 21" opacity=".22"/>
   <path d="M84 9a11 11 0 1 0 9 16A12 12 0 0 1 84 9Z" fill="currentColor" opacity=".8"/>
@@ -578,11 +671,18 @@ THE SOFTWARE.
 </div>
 <button id="fillStage" title="Fill window · F" aria-label="Fill window" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.7" fill="none" aria-hidden="true"><path d="M2 7V2H7M13 2H18V7M18 13V18H13M7 18H2V13"/></svg></button></div>
 <div class="legend"><span id="context">Synthetic activity</span><i></i><span>SPACE TO PAUSE</span></div></footer>
-<dialog id="loader" aria-labelledby="loadTitle"><div class="row"><small>LOCAL SESSIONS</small><i></i><button id="close" aria-label="Close">✕</button></div>
-<h2 id="loadTitle">Replay history</h2>
-<div id="local"><div class="row"><small>SESSION SOURCE</small><i></i><button id="editFolders" hidden>Edit paths</button></div>
-<div class="sources"><button data-source="Codex" id="codex" aria-pressed="true">Codex</button><button data-source="Claude Code" id="claude" aria-pressed="false">Claude Code</button><button id="both" aria-pressed="false">Both</button></div></div>
-<div id="feedPaths" hidden>
+<dialog id="loader" aria-labelledby="loadTitle">
+<div class="row dialogTitle"><div><small>DAEMONSHIRE</small><h2 id="loadTitle">Replay history</h2></div>
+<i></i><button class="dismiss" id="close" aria-label="Close">✕</button></div>
+<div class="replayGrid">
+  <div class="sourceChoice">
+    <div id="local"><div class="row"><h3 id="sourceHeading">Session source</h3><i></i><button id="editFolders" hidden>Edit paths</button></div>
+<div class="sources" role="group" aria-labelledby="sourceHeading"><button data-source="Codex" id="codex" aria-pressed="true">Codex</button><button data-source="Claude Code" id="claude" aria-pressed="false">Claude Code</button><button id="both" aria-pressed="false">Both</button></div></div>
+    <div id="pick" hidden><div class="row"><button id="folder">Add folder</button><input type="file" webkitdirectory multiple id="dir" hidden><button id="browse">Add files</button><input type="file" multiple accept=".jsonl" hidden id="files"></div></div>
+    <div id="filters" hidden><div class="row"><span id="count"></span><i></i><button id="all">Select all</button><button id="clear">Clear files</button></div>
+<details id="reviewFiles"><summary>Review files by last modified date</summary><div id="list"></div></details></div>
+  </div>
+  <div id="feedPaths" hidden>
 <p>Enter a session folder or a single .jsonl file for each provider. Live and History share these paths. Subfolders are included.</p>
 <label id="codexFolder">Codex sessions<input id="codexPath" type="text" placeholder="~/.codex/sessions" autocomplete="off" spellcheck="false" aria-describedby="codexStatus"><span id="codexStatus"></span></label>
 <label id="claudeFolder">Claude Code projects<input id="claudePath" type="text" placeholder="~/.claude/projects" autocomplete="off" spellcheck="false" aria-describedby="claudeStatus"><span id="claudeStatus"></span></label>
@@ -594,27 +694,35 @@ THE SOFTWARE.
 <div class="row"><button id="checkPaths">Check paths</button><button id="restorePaths">Restore defaults</button></div>
 <p class="privacyText">Use an absolute path or start with <code>~/</code>. Leave a field blank to use its default. Changes are saved on this computer.</p>
 </div>
-<div id="historyOptions">
-<div class="row period"><select id="period" aria-label="Replay period"><option value="1" selected>Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="dates">Custom dates</option><option value="month">Full month</option><option value="all">All dates</option></select><i></i>
+  <div id="historyOptions">
+    <div class="datePicker">
+      <div class="row period"><select id="period" aria-label="Replay period"><option value="1" selected>Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="dates">Custom dates</option><option value="month">Full month</option><option value="all">All dates</option></select><i></i>
 <button id="prevMonth" aria-label="Previous month">‹</button><input type="month" id="month" aria-label="Calendar month"><button id="nextMonth" aria-label="Next month">›</button></div>
-<div id="calendar" aria-label="Sessions per local day"></div>
+<div id="calendar" role="group" aria-label="Sessions and workspaces per local day"></div>
 <div id="dates" hidden><label>From<input type="date" id="from"></label><label>Through<input type="date" id="through"></label></div>
-<div id="selection" aria-live="polite"></div>
-<label class="opt" id="groupOption" hidden><input type="checkbox" id="groupFiles" checked> Show estimated file groups as gnomes</label>
-<div class="privacyText">Per replay · 2,000 sessions · 100,000 events · 32 MiB of event data</div>
-</div>
-<progress hidden id="progress"></progress>
-<p id="note" role="status">Find and replay sessions on this computer. Activity stays local.</p>
-<button id="manual">Choose files instead</button>
-<div id="pick" hidden><div class="row"><button id="folder">Add folder</button><input type="file" webkitdirectory multiple id="dir" hidden><button id="browse">Add files</button><input type="file" multiple accept=".jsonl" hidden id="files"></div></div>
-<details id="preferences"><summary>Journal details and privacy</summary>
+      <div class="calendarKey"><span>Daily sessions and workspaces</span><span class="helperTally">↳ Sub-agents</span></div>
+      <div class="privacyText">Per replay · 2,000 sessions · 100,000 events · 32 MiB of event data</div>
+    </div>
+    <div class="selectionPanel">
+      <div id="selection" aria-live="polite"></div>
+      <div id="rangeOverview" aria-hidden="true" hidden>
+        <h3 id="rangeHeading"></h3>
+        <dl id="selectionCounts"></dl>
+        <dl id="selectionDetails"></dl>
+        <p id="filesOnly" hidden>File activity only · No agent identities</p>
+      </div>
+      <label class="opt" id="groupOption" hidden><input type="checkbox" id="groupFiles" checked> Show estimated file groups as gnomes</label>
+    </div>
+  </div>
+  <details id="preferences"><summary>Journal details and privacy</summary>
 <label class="opt"><input type="checkbox" id="names" checked> Show project and file names</label>
 <label class="opt"><input type="checkbox" id="excerpts" checked> Show requests, replies, commands and result summaries</label>
 <p class="privacyText">Work details stay local and may contain sensitive text. Uncheck to load metadata only. Hide names &amp; text under Journal → View all before screen sharing.</p></details>
-
-<div id="filters" hidden><div class="row"><span id="count"></span><i></i><button id="all">Select all</button><button id="clear">Clear files</button></div>
-<details id="reviewFiles"><summary>Review files by last modified date</summary><div id="list"></div></details></div>
-<div class="row actions"><i></i><button id="import" class="primary" >Replay sessions</button></div></dialog>
+</div>
+<progress hidden id="progress"></progress>
+<p id="note" role="status">Find and replay sessions on this computer. Activity stays local.</p>
+<div class="row actions"><button id="manual">Choose files instead</button><i></i><button id="import" class="primary">Replay sessions</button></div>
+</dialog>
 <dialog id="report" aria-labelledby="reportHeading">
   <div class="reportHead">
     <div><small id="reportLabel">Daemonshire</small><h2 id="reportHeading">Activity report</h2></div>
@@ -3558,8 +3666,8 @@ function arrangeTower(actors){
 $('monitor').onclick=()=>{
   expanded=!expanded
   document.body.classList.toggle('expanded',expanded)
-  $('monitor').textContent=expanded?'Close journal':'Journal'
-  $('monitor').setAttribute('aria-pressed',String(expanded))
+  $('monitor').textContent=expanded?'Collapse Journal':'Expand Journal'
+  $('monitor').setAttribute('aria-expanded',String(expanded))
   activityUI.expand(expanded)
   measureStage()
   if(expanded)document.querySelector('aside').scrollTop=0
@@ -3639,23 +3747,23 @@ function labelScene(){
   lastIndex=-1;seeked=true
 }
 let resumeReport=false
+function metric(list,name,value){
+  const row=document.createElement('div'),label=document.createElement('dt'),num=document.createElement('dd')
+  label.textContent=name
+  num.textContent=value.toLocaleString()
+  row.append(label,num);list.append(row)
+}
 function showReport(){
   resumeReport=playing;play(false)
   const counts=new Map(totals)
   if(demo)counts.delete('Busiest day')
-  function metric(list,name){
-    const row=document.createElement('div'),label=document.createElement('dt'),num=document.createElement('dd')
-    label.textContent=name
-    num.textContent=counts.get(name).toLocaleString()
-    row.append(label,num);list.append(row)
-  }
   $('reportCounts').replaceChildren()
   for(const name of ['Recorded events','Requests','Responses']){
-    if(counts.has(name))metric($('reportCounts'),name)
+    if(counts.has(name))metric($('reportCounts'),name,counts.get(name))
     counts.delete(name)
   }
   $('metrics').replaceChildren()
-  for(const name of counts.keys())metric($('metrics'),name)
+  for(const [name,value] of counts)metric($('metrics'),name,value)
   $('honors').replaceChildren()
   let earnedCount=0
   honors.forEach(([title,description],slot)=>{
@@ -3983,7 +4091,12 @@ function updateMode(){
   count()
   if(!settings)return refreshIndex()
 }
-$('manual').onclick=()=>{manual=!manual;return updateMode()}
+$('manual').onclick=()=>{
+  manual=!manual
+  const updated=updateMode()
+  $(manual?'folder':provider).focus?.()
+  return updated
+}
 function range(){
   switch($('period').value){
     case 'dates':return dateRange($('from').value,$('through').value)
@@ -3996,6 +4109,22 @@ function sizeText(n){
   if(n<1048576)return Math.ceil(n/1024)+' KB'
   return n>=1073741824?(n/1073741824).toFixed(2)+' GB':(n/1048576).toFixed(1)+' MB'
 }
+const replayDate=new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',year:'numeric'})
+function selectionOverview({start,end},sessions,events,children,workspaces,bytes){
+  const counts=$('selectionCounts'),details=$('selectionDetails')
+  counts.replaceChildren();details.replaceChildren()
+  $('rangeHeading').textContent=start==null?'All dates':replayDate.formatRange(start,end-1)
+  const filesOnly=!sessions&&workspaces>0
+  if(filesOnly)metric(counts,'Workspaces',workspaces)
+  else metric(counts,'Sessions',sessions)
+  metric(counts,'Events',events)
+  if(sessions)metric(details,'Sub-agents',children)
+  if(sessions&&workspaces)metric(details,'Workspaces',workspaces)
+  if(bytes)metric(details,'Matching files',sizeText(bytes))
+  $('filesOnly').hidden=!filesOnly
+  $('rangeOverview').hidden=false
+  $('selection').className='spokenSummary'
+}
 function renderCalendar(){
   const grid=$('calendar'),custom=$('period').value==='dates'
   $('dates').hidden=!custom
@@ -4003,11 +4132,19 @@ function renderCalendar(){
   matching=[]
   let windowRange
   try{windowRange=range();monthRange($('month').value)}
-  catch{$('selection').textContent='Choose valid dates in chronological order.';count();return}
+  catch{
+    $('rangeOverview').hidden=$('groupOption').hidden=true
+    $('selection').className=''
+    $('selection').textContent='Choose valid dates in chronological order.'
+    count();return
+  }
   const {daily,helpers,matches,bytes,events}=summarize(manual?indexed.filter(f=>selected.has(f.id)):indexed,windowRange)
   const warning=replayWarning(matches.length,events)
   matching=warning?[]:matches
   const {start,end}=monthRange($('month').value)
+  const first=windowRange.start==null?null:dateKey(windowRange.start)
+  const last=first&&dateKey(windowRange.end-1)
+  const today=dateKey(Date.now())
   for(const label of ['Su','Mo','Tu','We','Th','Fr','Sa']){
     const day=document.createElement('span');day.textContent=label;grid.append(day)
   }
@@ -4017,13 +4154,17 @@ function renderCalendar(){
     const key=dateKey(cursor),n=daily.get(key)||0,button=document.createElement('button')
     const badge=document.createElement('b')
     const incomplete=!manual&&+cursor<=unindexedUntil
-    badge.textContent=incomplete?'…':n?n.toLocaleString():scan?'…':'–'
+    badge.textContent=incomplete?'…':n?n.toLocaleString():scan?'…':''
     const children=helpers.get(key)||0
     if(children&&!incomplete){
-      badge.textContent+=' · '+children+'↳'
+      const tally=document.createElement('span')
+      tally.className='helperTally'
+      tally.textContent=' ↳'+children.toLocaleString()
+      badge.append(tally)
       button.title=children+' sub-agent session'+(children===1?'':'s')
     }
-    if(key===dateKey(Date.now()))button.setAttribute('aria-current','date')
+    if(key===today)button.setAttribute('aria-current','date')
+    if(key===first||key===last)button.setAttribute('data-endpoint','')
     button.textContent=cursor.getDate()
     button.append(badge)
     button.className=n?'populated':''
@@ -4039,7 +4180,7 @@ function renderCalendar(){
     }
     grid.append(button)
   }
-  const label=windowRange.start==null?'All dates':dateKey(windowRange.start)+(dateKey(windowRange.start)===dateKey(windowRange.end-1)?'':' → '+dateKey(windowRange.end-1))
+  const label=!first?'All dates':first===last?first:first+' → '+last
   const workspaces=matches.filter(f=>f.src==='Work Mode'&&!f.child).length
   $('groupOption').hidden=!workspaces
   $('groupFiles').disabled=!$('names').checked
@@ -4052,6 +4193,7 @@ function renderCalendar(){
   summary.push(events.toLocaleString()+' events')
   if(workspaces&&!sessions)summary.push('File activity only · No agent identities')
   if(bytes)summary.push(sizeText(bytes)+' in matching files')
+  selectionOverview(windowRange,sessions,events,children,workspaces,bytes)
   $('selection').textContent=summary.join(' · ')
   if(!job&&!scan){
     const hint=!matches.length&&indexed.length?'No activity on the selected dates. Pick a different day or source.':indexNote
@@ -4140,7 +4282,7 @@ async function refreshIndex(keepAnchor=false){
     }
     signal.throwIfAborted()
     const failed=pending.filter(f=>!f.days).length
-    indexNote=!files.length?(manual?'Add JSONL files or a folder to see daily counts.':'No logs found. Try another source or choose files manually.'):'Daily session counts · Select one day or two endpoints.'+(failed?' '+failed+' files unreadable.':'')
+    indexNote=!files.length?(manual?'Add JSONL files or a folder to see daily counts.':'No logs found. Try another source or choose files manually.'):'Select a day or two dates for a range.'+(failed?' '+failed+' files unreadable.':'')
     if(files.length&&!files.some(f=>Object.keys(f.days||{}).length))indexNote='No recognized events in these logs. '+failed+' files unreadable.'
     const skipped=files.reduce((n,f)=>n+(f.skipped||0),0)
     if(skipped)indexNote+=' '+skipped+' invalid or oversized lines skipped.'

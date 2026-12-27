@@ -25,7 +25,7 @@ test('standalone starts, renders, seeks, pauses and replays both formats with a 
  let frame,draws=0
  const noop=()=>{}
  const ctx=new Proxy({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),drawImage:()=>draws++,createLinearGradient:()=>({addColorStop:noop}),createRadialGradient:()=>({addColorStop:noop})},{get:(o,k)=>o[k]??noop})
- const el=()=>({clientWidth:1220,clientHeight:780,getContext:()=>ctx,classList:{contains:()=>false,toggle:noop},append(n){this.children.push(n)},setAttribute(key,val){this[key]=val},style:{setProperty:noop},children:[],replaceChildren(){this.children=[]},showModal:noop,removeAttribute:noop,close:noop,value:'1×'})
+ const el=()=>({clientWidth:1220,clientHeight:780,getContext:()=>ctx,classList:{contains:()=>false,toggle:noop},append(...items){this.children.push(...items)},setAttribute(key,val){this[key]=val},style:{setProperty:noop},children:[],replaceChildren(){this.children=[]},showModal:noop,removeAttribute:noop,close:noop,value:'1×'})
  const nodes={},doc={getElementById:id=>nodes[id]??=el(),querySelector:el,createElement:el,body:el()}
  const sandbox={document:doc,requestAnimationFrame:fn=>frame=fn,devicePixelRatio:1,window:{addEventListener:noop},performance,TextEncoder,TextDecoderStream,AbortController,setTimeout,clearTimeout}
  vm.runInNewContext(source,sandbox)
@@ -52,6 +52,7 @@ test('standalone starts, renders, seeks, pauses and replays both formats with a 
  assert.match(readFileSync('web/index.html','utf8'),/Daemonshire/)
  assert.match(readFileSync('daemonshire.html','utf8').slice(0,300),/<title>Daemonshire<\/title>/)
  assert.match(readFileSync('web/index.html','utf8'),/id="brand">Daemonshire<\/div>/)
+ assert.match(readFileSync('web/index.html','utf8'),/id="monitor" aria-expanded="false" aria-controls="journal">Expand Journal</)
  assert.equal(nodes.theme,undefined)
  assert.equal(nodes.floor,undefined)
  assert.equal(nodes.historyBtn,undefined)
@@ -114,13 +115,22 @@ test('standalone starts, renders, seeks, pauses and replays both formats with a 
  assert.match(nodes.count.textContent,/875 of 875/)
  nodes.month.value='2026-03';nodes.period.value='month';nodes.period.onchange()
  assert.match(nodes.selection.textContent,/875 sessions/)
+ assert.equal(nodes.rangeOverview.hidden,false)
+ assert.deepEqual(nodes.selectionCounts.children.map(row=>row.children.map(cell=>cell.textContent)),
+   [['Sessions','875'],['Events','875']])
  const days=nodes.calendar.children.filter(b=>b.onclick)
  assert.equal(days[0].children[0].textContent,'29')
  days[1].onclick()
  assert.match(nodes.selection.textContent,/29 sessions/)
  days[0].onclick()
  assert.match(nodes.selection.textContent,/58 sessions/)
+ assert.equal(nodes.selectionCounts.children[0].children[1].textContent,'58')
+ nodes.through.value='2026-02-28';nodes.through.onchange()
+ assert.equal(nodes.rangeOverview.hidden,true)
+ assert.equal(nodes.import.disabled,true)
+ assert.match(nodes.selection.textContent,/chronological order/)
  nodes.period.value='month';nodes.period.onchange()
+ assert.equal(nodes.rangeOverview.hidden,false)
  await nodes.import.onclick()
  nodes.seek.value=9999;nodes.seek.oninput({target:nodes.seek});frame(performance.now())
  assert.match(nodes.stats.textContent,/875 sessions.*875 events/)
@@ -179,9 +189,13 @@ test('standalone starts, renders, seeks, pauses and replays both formats with a 
  assert.equal(nodes.period.value,'1')
  nodes.period.value='1';await nodes.period.onchange()
  assert.match(nodes.selection.textContent,/1 workspace · 58 events.*No agent identities/)
+ assert.equal(nodes.filesOnly.hidden,false)
+ assert.equal(nodes.selectionCounts.children[0].children[0].textContent,'Workspaces')
  assert.equal(nodes.import.disabled,false)
  nodes.month.value='2001-01';nodes.period.value='month';await nodes.period.onchange()
  assert.match(nodes.selection.textContent,/1 session · 0 sub-agents .*2 events/)
+ assert.equal(nodes.filesOnly.hidden,true)
+ assert.equal(nodes.selectionCounts.children[0].children[0].textContent,'Sessions')
  auto.fetch=autoFetch
  requests.length=0
  nodes.period.value='7'
@@ -230,6 +244,12 @@ test('standalone starts, renders, seeks, pauses and replays both formats with a 
  assert.equal(nodes.sessionUnit.textContent,'session')
  assert.equal(nodes.eventUnit.textContent,'event')
  assert.equal(nodes.eventCount.textContent,'1')
+ nodes.monitor.onclick()
+ assert.equal(nodes.monitor.textContent,'Collapse Journal')
+ assert.equal(nodes.monitor['aria-expanded'],'true')
+ nodes.monitor.onclick()
+ assert.equal(nodes.monitor.textContent,'Expand Journal')
+ assert.equal(nodes.monitor['aria-expanded'],'false')
  nodes.monitor.onclick()
  nodes.play.onclick();await tick();assert.equal(rev,2)
  nodes.play.onclick();await tick();frame(performance.now())

@@ -8,11 +8,11 @@
 <option value="classic">2D Tower</option>
 </select>
 <button id="folders" hidden>Session paths</button>
-<button id="monitor" aria-pressed="false">Journal</button>
+<button id="monitor" aria-expanded="false" aria-controls="journal">Expand Journal</button>
 <button id="reportBtn">Report</button>
 <div id="modes" role="group" aria-label="Session mode"><button id="liveMode" aria-pressed="false">Live</button><button id="historyMode" aria-pressed="false">History</button><button id="demoMode" aria-pressed="false">Demo</button></div><button class="primary" id="open" hidden>Choose dates</button></header>
 <button id="leaveStage" hidden title="Restore controls · Escape">Exit full view</button>
-<aside aria-labelledby="title">
+<aside id="journal" aria-labelledby="title">
 <svg class="skyline" aria-hidden="true" viewBox="0 0 130 95" fill="none" stroke="currentColor" stroke-width=".85" stroke-linejoin="round" stroke-linecap="round">
   <path d="M10 80 33 53l7 9 18-23 14 18 14-9 28 26 20-24M13 86l21-19 7 2 9-12 9 8 16-9 8 5 24-17 26 21" opacity=".22"/>
   <path d="M84 9a11 11 0 1 0 9 16A12 12 0 0 1 84 9Z" fill="currentColor" opacity=".8"/>
@@ -59,11 +59,18 @@
 </div>
 <button id="fillStage" title="Fill window · F" aria-label="Fill window" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.7" fill="none" aria-hidden="true"><path d="M2 7V2H7M13 2H18V7M18 13V18H13M7 18H2V13"/></svg></button></div>
 <div class="legend"><span id="context">Synthetic activity</span><i></i><span>SPACE TO PAUSE</span></div></footer>
-<dialog id="loader" aria-labelledby="loadTitle"><div class="row"><small>LOCAL SESSIONS</small><i></i><button id="close" aria-label="Close">✕</button></div>
-<h2 id="loadTitle">Replay history</h2>
-<div id="local"><div class="row"><small>SESSION SOURCE</small><i></i><button id="editFolders" hidden>Edit paths</button></div>
-<div class="sources"><button data-source="Codex" id="codex" aria-pressed="true">Codex</button><button data-source="Claude Code" id="claude" aria-pressed="false">Claude Code</button><button id="both" aria-pressed="false">Both</button></div></div>
-<div id="feedPaths" hidden>
+<dialog id="loader" aria-labelledby="loadTitle">
+<div class="row dialogTitle"><div><small>DAEMONSHIRE</small><h2 id="loadTitle">Replay history</h2></div>
+<i></i><button class="dismiss" id="close" aria-label="Close">✕</button></div>
+<div class="replayGrid">
+  <div class="sourceChoice">
+    <div id="local"><div class="row"><h3 id="sourceHeading">Session source</h3><i></i><button id="editFolders" hidden>Edit paths</button></div>
+<div class="sources" role="group" aria-labelledby="sourceHeading"><button data-source="Codex" id="codex" aria-pressed="true">Codex</button><button data-source="Claude Code" id="claude" aria-pressed="false">Claude Code</button><button id="both" aria-pressed="false">Both</button></div></div>
+    <div id="pick" hidden><div class="row"><button id="folder">Add folder</button><input type="file" webkitdirectory multiple id="dir" hidden><button id="browse">Add files</button><input type="file" multiple accept=".jsonl" hidden id="files"></div></div>
+    <div id="filters" hidden><div class="row"><span id="count"></span><i></i><button id="all">Select all</button><button id="clear">Clear files</button></div>
+<details id="reviewFiles"><summary>Review files by last modified date</summary><div id="list"></div></details></div>
+  </div>
+  <div id="feedPaths" hidden>
 <p>Enter a session folder or a single .jsonl file for each provider. Live and History share these paths. Subfolders are included.</p>
 <label id="codexFolder">Codex sessions<input id="codexPath" type="text" placeholder="~/.codex/sessions" autocomplete="off" spellcheck="false" aria-describedby="codexStatus"><span id="codexStatus"></span></label>
 <label id="claudeFolder">Claude Code projects<input id="claudePath" type="text" placeholder="~/.claude/projects" autocomplete="off" spellcheck="false" aria-describedby="claudeStatus"><span id="claudeStatus"></span></label>
@@ -75,27 +82,35 @@
 <div class="row"><button id="checkPaths">Check paths</button><button id="restorePaths">Restore defaults</button></div>
 <p class="privacyText">Use an absolute path or start with <code>~/</code>. Leave a field blank to use its default. Changes are saved on this computer.</p>
 </div>
-<div id="historyOptions">
-<div class="row period"><select id="period" aria-label="Replay period"><option value="1" selected>Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="dates">Custom dates</option><option value="month">Full month</option><option value="all">All dates</option></select><i></i>
+  <div id="historyOptions">
+    <div class="datePicker">
+      <div class="row period"><select id="period" aria-label="Replay period"><option value="1" selected>Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="dates">Custom dates</option><option value="month">Full month</option><option value="all">All dates</option></select><i></i>
 <button id="prevMonth" aria-label="Previous month">‹</button><input type="month" id="month" aria-label="Calendar month"><button id="nextMonth" aria-label="Next month">›</button></div>
-<div id="calendar" aria-label="Sessions per local day"></div>
+<div id="calendar" role="group" aria-label="Sessions and workspaces per local day"></div>
 <div id="dates" hidden><label>From<input type="date" id="from"></label><label>Through<input type="date" id="through"></label></div>
-<div id="selection" aria-live="polite"></div>
-<label class="opt" id="groupOption" hidden><input type="checkbox" id="groupFiles" checked> Show estimated file groups as gnomes</label>
-<div class="privacyText">Per replay · 2,000 sessions · 100,000 events · 32 MiB of event data</div>
-</div>
-<progress hidden id="progress"></progress>
-<p id="note" role="status">Find and replay sessions on this computer. Activity stays local.</p>
-<button id="manual">Choose files instead</button>
-<div id="pick" hidden><div class="row"><button id="folder">Add folder</button><input type="file" webkitdirectory multiple id="dir" hidden><button id="browse">Add files</button><input type="file" multiple accept=".jsonl" hidden id="files"></div></div>
-<details id="preferences"><summary>Journal details and privacy</summary>
+      <div class="calendarKey"><span>Daily sessions and workspaces</span><span class="helperTally">↳ Sub-agents</span></div>
+      <div class="privacyText">Per replay · 2,000 sessions · 100,000 events · 32 MiB of event data</div>
+    </div>
+    <div class="selectionPanel">
+      <div id="selection" aria-live="polite"></div>
+      <div id="rangeOverview" aria-hidden="true" hidden>
+        <h3 id="rangeHeading"></h3>
+        <dl id="selectionCounts"></dl>
+        <dl id="selectionDetails"></dl>
+        <p id="filesOnly" hidden>File activity only · No agent identities</p>
+      </div>
+      <label class="opt" id="groupOption" hidden><input type="checkbox" id="groupFiles" checked> Show estimated file groups as gnomes</label>
+    </div>
+  </div>
+  <details id="preferences"><summary>Journal details and privacy</summary>
 <label class="opt"><input type="checkbox" id="names" checked> Show project and file names</label>
 <label class="opt"><input type="checkbox" id="excerpts" checked> Show requests, replies, commands and result summaries</label>
 <p class="privacyText">Work details stay local and may contain sensitive text. Uncheck to load metadata only. Hide names &amp; text under Journal → View all before screen sharing.</p></details>
-
-<div id="filters" hidden><div class="row"><span id="count"></span><i></i><button id="all">Select all</button><button id="clear">Clear files</button></div>
-<details id="reviewFiles"><summary>Review files by last modified date</summary><div id="list"></div></details></div>
-<div class="row actions"><i></i><button id="import" class="primary" >Replay sessions</button></div></dialog>
+</div>
+<progress hidden id="progress"></progress>
+<p id="note" role="status">Find and replay sessions on this computer. Activity stays local.</p>
+<div class="row actions"><button id="manual">Choose files instead</button><i></i><button id="import" class="primary">Replay sessions</button></div>
+</dialog>
 <dialog id="report" aria-labelledby="reportHeading">
   <div class="reportHead">
     <div><small id="reportLabel">Daemonshire</small><h2 id="reportHeading">Activity report</h2></div>
