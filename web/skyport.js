@@ -94,12 +94,37 @@ export function buildSkyport(kit){
   }
  }
  const flags=[]
+ // Only the pennants are a single thickness. Light passes most strongly
+ // through the thinner field between the rolled hems, toward the viewer.
+ const flagCloth=new Map()
+ for(const source of [wine,saffron,red]){
+  const fabric=source.clone()
+  fabric.transparent=true;fabric.depthWrite=false;fabric.forceSinglePass=true
+  fabric.onBeforeCompile=shader=>{
+   shader.uniforms.moonVector={value:moon.position}
+   shader.fragmentShader='uniform vec3 moonVector;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+     vec3 toMoon = normalize(mat3(viewMatrix)*moonVector);
+     vec3 viewRay = normalize(vViewPosition);
+     float back = smoothstep(-.12,.79,-dot(normal,toMoon));
+     float grazing = pow(1.-clamp(abs(dot(normal,viewRay)),0.,1.),3.);
+     float forward = pow(max(0.,dot(-toMoon,viewRay)),3.);
+     float hem = smoothstep(0.,.055,min(vMapUv.x,1.-vMapUv.x));
+     float thin = hem * (.68+.32*smoothstep(.01,.104,min(vMapUv.y,1.-vMapUv.y)));
+     float scatter = thin * (back*(.48+.84*forward)+.19*grazing);
+     vec3 dye = mix(diffuseColor.rgb,sqrt(max(diffuseColor.rgb,vec3(0.))),.29);
+     outgoingLight += dye*vec3(1.07,1.16,1.51)*scatter;
+     diffuseColor.a *= 1.-.105*scatter;
+     #include <opaque_fragment>
+   `)
+  }
+  flagCloth.set(source,fabric)
+ }
  function pennon(p,x,y,z,w,h,flip=1){
   const root=group(p,x,y,z)
   if(flip===-1)root.rotation.y=PI
   const banner=rigged(group(root))
   for(const [m,lo,hi] of [[wine,0,.07],[saffron,.07,.121],[red,.121,.88],[saffron,.88,.93],[wine,.93,1]]){
-   const clothStrip=skin(banner,m,14,2,(u,v)=>[w*u,(lo+v*(hi-lo)-1)*h,0])
+   const clothStrip=skin(banner,flagCloth.get(m),14,2,(u,v)=>[w*u,(lo+v*(hi-lo)-1)*h,0])
    flags.push({g:clothStrip.geometry,lo,hi,w,h,phase:x+.5*z})
   }
   for(const yy of [-h+.04,-.04])ring(root,gold,0,yy,0,.058,.012,9).rotation.x=PI/2
@@ -505,9 +530,40 @@ export function buildSkyport(kit){
  const falls=[-.095,.095].map(x=>rigged(cylinder(crane,hemp,3.36+x,3.6,0,.033,.033,1,8)))
  const seats=[[-.468,0,1.718,-.524],[-4.624,0,-.069,-1.16],[3.543,0,.15,1.207],
   [.642,0,-.723,.991],[-3.712,0,2.859,-1.124]]
+ // The gangway moves with the airship. Porters come from the tower along
+ // the fixed stone causeway, splitting around the compass and capstan.
+ // Continue the paving until even a tall hood is outside the camera frame.
+ for(let j=10;j<15;j++){
+  const z=2.185+j*.626
+  for(let k=0;k<4;k++)
+   stone(berth,mat.stone,-2.765+k*1.142,-.204,z,1.14,.407,.626)
+  box(berth,mat.darkstone,-1.052,-.886,z,4.41,.981,.626)
+ }
+ const east=[[-.32,0,10.91],[.18,0,6.412],[.418,.032,5.385],[.472,.032,4.431],[.463,0,3.636]]
+ const west=[[-1.41,0,10.91],[-1.35,0,6.421],[-1.612,.032,5.398],[-1.774,.032,4.673],[-2.001,0,3.921]]
+ const routes=[
+  [...east,[.428,0,2.86],[.228,0,2.091],[-.075,0,1.796]],
+  [...west,[-2.507,0,2.621],[-3.456,0,1.05],[-3.847,0,.384]],
+  [...east,[.832,0,2.849],[1.332,0,1.844],[1.81,0,1.103],[2.334,0,.48],[2.954,0,.189]],
+  [...east,[.426,0,2.242],[.22,0,1.465],[-.291,0,.472],[-.249,0,-.236],[.099,0,-.688]],
+  [...west,[-2.377,0,3.362],[-3.071,0,2.981]],
+ ].map((path,i)=>[...path,seats[i].slice(0,3)])
  const stations=seats.map(([x,y,z,yaw])=>{const p=group(scene,x,y,z);p.rotation.y=yaw;return p})
  // A geared capstan and a hand wheel with turned grips on the dock side.
  const capstan=stations[0]
+ // A turned rest on the idle side of the winch. The other four birds
+ // use the unobstructed timber lids of nearby cargo, clear of the rigging.
+ box(capstan,oak,-.626,.691,1.039,.634,.106,.161,.014)
+ bar(capstan,brass,[-.839,.719,1.039],[-.839,1.082,1.039],.049)
+ bar(capstan,plank,[-1.051,1.081,1.039],[-.627,1.081,1.039],.062)
+ const rest=vec(-.839,1.143,1.039).applyQuaternion(capstan.quaternion).add(capstan.position)
+ const perches=[
+  [...rest.toArray(),.366],
+  [-6.273,1.115*1.01,.356,.652],
+  [4,.999+.77*.9185,2.52,-.689],
+  [2.626,.61*.9185,-1.375,-.625],
+  [-5.59,.936+.676*.9185,1.45,.593]
+ ]
  const helm=new T.Group()
  for(const s of [-1,1]){
   box(capstan,pitch,s*.349,.466,.949,.139,.933,.316,.014)
@@ -578,16 +634,21 @@ export function buildSkyport(kit){
   const pos=line.geometry.attributes.position
   return {anchor,rest,pos,base:pos.array.slice()}
  })
- const sun=new T.DirectionalLight(0xffc88a,6.34)
- sun.position.set(-11.6,5.81,-6.8)
- sun.castShadow=true
- sun.shadow.mapSize.set(2048,2048)
- Object.assign(sun.shadow.camera,{left:-11,right:11,bottom:-9.4,top:10.2,near:.3,far:34})
- sun.shadow.bias=-.00021;sun.shadow.normalBias=.017
- const fill=new T.DirectionalLight(0xffdec8,.982)
+ const moon=new T.DirectionalLight(0xb1cdff,3.48)
+ moon.position.set(6.8,8.5,-10.3)
+ moon.castShadow=true
+ moon.shadow.mapSize.set(2048,2048)
+ Object.assign(moon.shadow.camera,{left:-11,right:11,bottom:-9.4,top:10.2,near:.3,far:34})
+ moon.shadow.bias=-.00021;moon.shadow.normalBias=.017
+ const fill=new T.DirectionalLight(0xffd1aa,.72)
  fill.position.set(3,4.22,8.66)
- scene.add(sun,sun.target,fill,new T.HemisphereLight(0xb6ceff,0xd8946b,.728))
- scene.fog=new T.FogExp2(0xfac79a,.009)
+ scene.add(moon,moon.target,fill,new T.HemisphereLight(0x9ebfff,0x735d72,.65))
+ scene.fog=new T.FogExp2(0x455986,.008)
+ // The unroofed quay is lit by the ship's windows and the quay lamps.
+ for(const [x,y,z,power] of [[-2.9,2.18,-2.69,23],[3.67,2.2,1.74,13],[-4.72,1.76,2.72,11]]){
+  const light=new T.PointLight(0xff963b,power,6.4)
+  light.position.set(x,y,z);scene.add(light)
+ }
  const arm=t=>.48*sin(1.97*t),throwAt=t=>.38*sin(1.37*t)
  function equip(i,{tool,root}){
   for(const side of [-1,1])shadow(.226*side,.002,.042,.763,.904,root)
@@ -693,6 +754,6 @@ export function buildSkyport(kit){
    fall.quaternion.setFromUnitVectors(up,toward.normalize())
   }
  }
- return {seats,pose,equip,update,target:[0,2.047,.1],azimuth:-.15,elevation:.307,distance:22.34,
-  exposure:1.024,skyCrop:[.113,.12,.852,.852,.06,.25]}
+ return {seats,routes,perches,pose,equip,update,turnScale:.76,target:[0,2.047,.1],azimuth:-.15,elevation:.307,distance:21.89,
+  exposure:1.045}
 }

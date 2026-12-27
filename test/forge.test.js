@@ -8,13 +8,13 @@ import {buildStations} from '../web/forge-stations.js'
 import {createRoomWorker} from '../web/forge-workers.js'
 
 const engine='three.module.min.js'
-const modules=[engine,'rooms.js','observatory.js','skyport.js','alchemy.js','forge.js','forge-kit.js','forge-hall.js','forge-hearth.js','forge-stations.js','forge-workers.js']
-const textures=['room-night.jpg','room-sunset.jpg','room-wood.jpg','forge-floor.jpg','forge-stone.jpg','forge-metal.jpg','forge-vista.jpg']
+const modules=[engine,'rooms.js','tower-shell.js','tower-foundation.js','tower-camera.js','tower-routes.js','tower-birds.js','tower-effects.js','observatory-dome.js','observatory.js','skyport.js','alchemy.js','forge.js','forge-kit.js','forge-hall.js','forge-hearth.js','forge-stations.js','forge-workers.js']
+const textures=['room-night.jpg','room-wood.jpg','forge-floor.jpg','forge-stone.jpg','forge-metal.jpg']
 const asset=name=>readFileSync(new URL('../web/'+name,import.meta.url))
 
 test('the local tower serves all room modules and textures with browser-compatible MIME types',async()=>{
  const handler=makeHandler(4173)
- for(const name of [...modules,...textures]){
+ for(const name of [...modules,...textures,'room-sunset.jpg','forge-vista.jpg']){
   let status,type,body
   await handler({method:'GET',url:'/'+name,headers:{host:'127.0.0.1:4173'}},{
    setHeader(){},

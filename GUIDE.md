@@ -19,11 +19,11 @@ Use **+** and **−** or scroll over the tower to zoom up to 300%. Drag to pan w
 
 At 100%, drag to turn or tilt the tower. Click the background of a room to focus on it. Click again or press Escape to return to the overview. The view menu switches between **3D Tower** and **2D Tower**. Selecting a view keeps the current replay position and journal. A focused room only shows the workers inside it. The four honors remain available under Report.
 
-The tower overview wraps the original artwork around angled walls with recessed passages and raised platforms. Its camera transitions respect the system setting for reduced motion. The 2D view retains the original paintings.
+The Three.js overview shows two towers joined by a clock bridge under one night sky. The Skyport occupies the broad roof above the Forge. Across the bridge, the Observatory rises above the smaller Alchemy Lab. The steel ribs stay in place as the shutters slide back and the telescope rises. When the telescope is idle, it lowers and the shutters close. Camera transitions respect reduced motion. The 2D view retains the original paintings.
 
 ### Inside the four rooms
 
-Click a room in **3D Tower** to enter its Three.js interior. Each room loads on first entry and has five workstations. The local server and standalone file include the engine and artwork. Browsers without WebGL 2 use the painted cutaway.
+Click a room in **3D Tower** to zoom in. The overview and close-ups share the same four animated interiors, each with five workstations. Add `#tower-demo` to the local address for a populated full-window overview. The local server and standalone file include the engine and artwork. Browsers without WebGL 2 use the painted cutaway.
 
 | Room | What to look for | Live on the local server | Full-window Demo |
 | --- | --- | --- | --- |
@@ -119,7 +119,7 @@ Start the local launcher and choose **Live → Paths & feed**. The first run mon
 
 Enter a folder or a single `.jsonl` file using an absolute path or a path beginning with `~/`. A provider configuration directory with a `sessions` or `projects` child also works. Select **Check paths**, then **Apply live settings**. The provider, Work Mode preference and explicit paths are saved in `~/.config/daemonshire/feeds.json` on this computer. **Restore defaults** clears both fields. Apply to save. History uses the same paths and keeps its own provider selection. Choose **Edit paths** in the calendar to change both paths and refresh the selected dates. In Demo or during a replay, **Session paths** opens the same editor without interrupting the loaded session. Manual imports stay separate.
 
-Each gnome has tinted goggles matching its journal dot and caption stripe. Each room has a permanently open passage painted into its back wall. Workers leave through one door and enter the next room through its door. In the 3D tower, workers grow slightly as they approach the front of a room. Seeking places everyone at their stations immediately. Captions describe the last recorded action once a gnome reaches its station. **Hide names & text** in the journal suppresses filenames on the stage.
+Each gnome has tinted goggles matching its journal dot and caption stripe. In 3D, workers use the Observatory library stair, the Skyport causeway, the Forge spiral stair or the Alchemy arcade. They cross the clock bridge when moving between towers. Seeking places everyone at their stations immediately. Captions describe the last recorded action once a gnome reaches its station. **Hide names & text** in the journal suppresses filenames on the stage.
 
 Live mode needs the local launcher. It checks the selected providers for new files and complete JSONL lines about every two seconds. It starts with up to ten minutes of activity from the last 2 MiB of each recently modified file. Very long lines, earlier context and events that have not been flushed to disk may be missing. The live window holds up to 2,000 events. Each watch expires after five minutes without polling. Press Play to catch up after pausing. **Stop live** keeps the current window as a paused replay if any events arrived.
 
@@ -155,4 +155,4 @@ At 2× and 5×, walking speeds up. At 10×, 50× and during Smart tour, gnomes g
 
 ## Development
 
-Run `node tools/standalone.js` after changing the web sources and `npm test` for the parser and simulated playback tests. The tower uses original AI-generated room illustrations and character sheets, Canvas effects and a Blender-rendered articulated messenger owl and gears. Rebuild the mechanical parts with `SAMPLES=16 blender -b --factory-startup -P tools/rook.py`, then rebuild the standalone HTML.
+Run `node tools/standalone.js` after changing the web sources and `npm test` for the parser, playback and scene tests. Three.js renders the towers, interiors, workers and birds. The painted fallback uses original AI-generated room illustrations and character sheets, Canvas effects and a Blender-rendered articulated messenger owl and gears. Rebuild the mechanical parts with `SAMPLES=16 blender -b --factory-startup -P tools/rook.py`, then rebuild the standalone HTML.

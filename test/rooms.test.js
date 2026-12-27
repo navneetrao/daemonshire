@@ -12,8 +12,7 @@ import {buildAlchemy} from '../web/alchemy.js'
 const ctx=new Proxy({createRadialGradient:()=>({addColorStop(){}})},{
  get:(obj,key)=>obj[key]??(()=>{})
 })
-for(const build of [buildObservatory,buildSkyport,buildAlchemy]){
- test(build.name+' animates all five benches and lets workers rest and walk',t=>{
+function buildScene(t,build){
    const original=globalThis.document
    globalThis.document={createElement:()=>({getContext:()=>ctx})}
    t.after(()=>{if(original)globalThis.document=original;else delete globalThis.document})
@@ -23,6 +22,47 @@ for(const build of [buildObservatory,buildSkyport,buildAlchemy]){
    kit.shadow=()=>{}
    const room=build(kit)
    batchForge(T,scene)
+   return {room,scene}
+}
+
+test('Observatory shutters give the telescope clearance and reverse, pause and seek with playback',t=>{
+ const {room,scene}=buildScene(t,buildObservatory)
+ const tube=scene.getObjectByName('Observatory telescope')
+ const shutters=[1,2,3].map(i=>scene.getObjectByName('Dome shutter '+i))
+ const angles=()=>shutters.map(o=>o.rotation.y)
+ // The barrel and eyepiece must stay on the pivot after static batching.
+ const bounds=()=>new T.Box3().setFromObject(tube,true)
+ room.update(0,[])
+ assert.deepEqual(angles(),[0,0,0])
+ assert.equal(tube.rotation.x,-.162)
+ const parked=bounds()
+ assert.ok(parked.max.x-parked.min.x>4)
+ room.update(.5,[true])
+ assert.ok(angles().every(a=>a>0))
+ assert.equal(tube.rotation.x,-.162)
+ room.update(3,[true])
+ const open=angles()
+ assert.ok(Math.abs(tube.rotation.x+.426)<1e-6)
+ assert.ok(bounds().max.y>parked.max.y+.5)
+ room.update(3,[])
+ assert.deepEqual(angles(),open)
+ room.update(4,[])
+ const closing=angles()
+ assert.ok(closing.every((a,i)=>a>0&&a<open[i]))
+ room.update(4.4,[true])
+ assert.ok(angles().every((a,i)=>a>closing[i]&&a<open[i]))
+ room.update(7,[])
+ assert.deepEqual(angles(),[0,0,0])
+ assert.equal(tube.rotation.x,-.162)
+ room.update(7,[true],true)
+ assert.deepEqual(angles(),open)
+ room.update(1,[])
+ assert.deepEqual(angles(),[0,0,0])
+})
+
+for(const build of [buildObservatory,buildSkyport,buildAlchemy]){
+ test(build.name+' animates all five benches and lets workers rest and walk',t=>{
+   const {room,scene}=buildScene(t,build)
    assert.equal(room.seats.length,5)
    assert.equal(typeof room.pose,'function')
    assert.ok(scene.children.some(o=>o.isLight||o.getObjectByProperty('isLight',true)))

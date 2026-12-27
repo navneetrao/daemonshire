@@ -58,6 +58,36 @@ export function buildAlchemy(kit){
   return p
  }
  const stations=seats.map((_,i)=>station(i))
+ // The concealed end of the arcade leads into the aisle to the left of
+ // the regulator. Stay behind the mixing hearth on the way to the two desks.
+ const arcade=[[-5.18,0,-15.61],[-5.21,0,-10.44],[-5.19,0,-6.83],[-5.08,0,-4.677],[-4.955,0,-3.51]]
+ const aisle=[...arcade,[-5.002,0,-2.337],[-5.014,0,-1.184],[-4.831,0,-.315],[-4.581,0,.093]]
+ const circle=[...aisle,[-3.706,0,.333],[-2.648,0,.291],[-1.856,0,.131]]
+ const east=[...circle,[-1.033,0,-.176],[.353,0,-.269],[1.453,0,.144],[2.129,0,.159]]
+ const routes=[
+  [...circle,[-1.237,0,.211],[-.739,0,.503],seats[0].slice(0,3)],
+  [...arcade,[-4.741,0,-2.518],[-4.463,0,-1.771],[-4.214,0,-1.27],seats[1].slice(0,3)],
+  [...east,[2.841,0,.385],seats[2].slice(0,3)],
+  [...aisle,[-4.399,0,.742],seats[3].slice(0,3)],
+  [...east,[2.667,0,-.127],[3.372,0,-.708],[4.324,0,-1.445],seats[4].slice(0,3)]
+ ]
+ function stand(x,z,yaw){
+  cylinder(root,brass,x,.068,z,.17,.228,.136,8)
+  lathe(root,wood,x,0,z,[[.115,.117],[.132,.227],[.071,.336],[.063,.828],[.134,.967]],10)
+  for(const y of [.21,.954])cylinder(root,brass,x,y,z,.14,.14,.052,10)
+  cylinder(root,wood,x,1.017,z,.236,.197,.094,12)
+  shadow(x,0,z,.71,.69)
+  return [x,1.064,z,yaw]
+ }
+ function onDesk(i,x,y,z,yaw){
+  const foot=stations[i].localToWorld(v(x,y,z))
+  return [...foot.toArray(),yaw]
+ }
+ const perches=[
+  stand(.899,1.86,-.82),stand(-3.531,-2.09,.257),
+  onDesk(2,-.074,.821,1.197,-.541),onDesk(3,-.518,.813,1.119,.791),
+  onDesk(4,.767,.883,.597,-.863)
+ ]
  const ambient=new T.HemisphereLight(0xc5d9ff,0x92736f,.52)
  const moon=new T.DirectionalLight(0xc4d6ff,2.05)
  moon.position.set(4.4,7,-5.35);moon.castShadow=true
@@ -708,5 +738,5 @@ export function buildAlchemy(kit){
   pour.scale.y=top-1.047
   pour.position.set(.161,(top+1.047)*.5,.716)
  }
- return {turnScale:.65,seats,equip,pose,update,target:[0,1.625,.18],skyCrop:[.084,.097,.71,.71,.9,.16],azimuth:.148,elevation:.372,distance:17.35,exposure:1.09}
+ return {turnScale:.65,seats,routes,perches,equip,pose,update,target:[0,1.625,.18],skyCrop:[.089,.347,.763,.615,.84,.24],azimuth:.148,elevation:.372,distance:17.35,exposure:1.09}
 }

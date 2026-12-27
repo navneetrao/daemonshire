@@ -39,13 +39,32 @@ export function createRoomWorker(T, slot, room = {}) {
     return g
   }
   const torso = joint(), head = joint(torso), tool = joint(), hammer = joint()
-  const [hood, piping, beard, strand, skin] = [
+  const outfits = [
     [0x913e29, 0xc2754c, 0x873813, 0xc36a2b, 0xd48a5d],
     [0x275457, 0x619187, 0x786054, 0xc5a68a, 0xc88055],
     [0x265662, 0x6b9695, 0x847064, 0xe1c6a3, 0xb36f4a],
     [0x59446e, 0xa08ba5, 0x45291d, 0xa16d47, 0x9f593e],
     [0x65653c, 0xb0ac65, 0xb66b35, 0xf1b965, 0xe5a579],
-  ][slot]
+  ]
+  for (const colors of outfits)
+    colors.push(new T.Color(colors[2]).lerp(new T.Color(colors[3]),.36).getHex())
+  const [hood, piping, beard, strand, skin, midtone] = outfits[slot]
+  // Preserve identity when the same worker climbs the stairs, crosses
+  // the bridge and takes up a different station's tools. Only re-tint
+  // the affected vertex ranges when a rig changes hands.
+  let look = slot
+  const wardrobe = []
+  function dress(identity) {
+    const next = identity % outfits.length
+    if (look === next) return
+    for (const {attribute,start,dye,wear} of wardrobe) {
+      tint.setHex(outfits[next][dye])
+      for (let j = 0; j < wear.length; j++)
+        attribute.setXYZ(start+j, tint.r*wear[j], tint.g*wear[j], tint.b*wear[j])
+      attribute.needsUpdate = true
+    }
+    look = next
+  }
   const leather = 0x623a28, dark = 0x301f1a, edging = 0x99603b, linen = 0xd3b697
   const brass = 0xdba658, iron = 0x4d4844, steel = 0xa39f91, hot = 0xff962c
   const matte = new T.MeshStandardMaterial({ vertexColors: true, roughness: .86, map: weathering(T),
@@ -62,11 +81,14 @@ export function createRoomWorker(T, slot, room = {}) {
     const finish = color === hot ? heat : [brass, iron, steel].includes(color) ? metal : matte
     if (!batches.has(bone)) batches.set(bone, new Map())
     const batch = batches.get(bone)
-    if (!batch.has(finish)) batch.set(finish, { p: [], n: [], c: [], i: [], uv: [] })
+    if (!batch.has(finish)) batch.set(finish, { p: [], n: [], c: [], i: [], uv: [], dyes: [] })
     const { p, n, c, i, uv } = batch.get(finish)
     const start = p.length / 3
     tint.setHex(color)
     const { position, normal: normals, shade } = shape.attributes
+    const dye = outfits[slot].indexOf(color)
+    const shades = dye < 0 ? null : new Float32Array(position.count)
+    if (shades) batch.get(finish).dyes.push({start,dye,wear:shades})
     for (let k = 0; k < position.count; k++) {
       scratch.fromBufferAttribute(position, k)
       normal.fromBufferAttribute(normals, k)
@@ -83,6 +105,7 @@ export function createRoomWorker(T, slot, room = {}) {
       if (finish === matte) uv.push(1.6*scratch.x + scratch.z, 1.6*scratch.y - scratch.z)
       n.push(normal.x, normal.y, normal.z)
       const wear = (.84 + rand() * .29) * (shade ? shade.getX(k) : 1)
+      if (shades) shades[k] = wear
       c.push(tint.r * wear, tint.g * wear, tint.b * wear)
     }
     for (const j of shape.index.array) i.push(start + j)
@@ -128,10 +151,11 @@ export function createRoomWorker(T, slot, room = {}) {
     add(b, color, g)
   }
   function finishBatches() {
-    for (const [bone, batch] of batches) for (const [mat, {p, n, c, i, uv}] of batch) {
+    for (const [bone, batch] of batches) for (const [mat, {p, n, c, i, uv, dyes}] of batch) {
       const g = new T.BufferGeometry()
       for (const [name, data] of [['position', p], ['normal', n], ['color', c]])
         g.setAttribute(name, new T.Float32BufferAttribute(data, 3))
+      for (const entry of dyes) wardrobe.push({...entry,attribute:g.attributes.color})
       if (uv.length) g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
       g.setIndex(i)
       const mesh = new T.Mesh(g, mat)
@@ -256,7 +280,6 @@ export function createRoomWorker(T, slot, room = {}) {
   // Layered locks have independent bends, tapered ends, a lighter ridge and
   // two brass bindings. At a distance they make one irregular beard silhouette.
   const length = [1,.8,1.14,.69,.92][slot]
-  const midtone = new T.Color(beard).lerp(new T.Color(strand),.36).getHex()
   for (let j = -3; j <= 3; j++) {
     const x = j*.049, end = -(.36 - Math.abs(j)*.042 + rand()*.044)*length
     const curl = x*.81+.018*sin(j*4+slot), z = .265-.009*j*j
@@ -408,9 +431,10 @@ export function createRoomWorker(T, slot, room = {}) {
       }
     }
   }
-  function update(t, {waiting = false, moving = false} = {}) {
+  function update(t, {waiting = false, moving = false, stridePhase = t*7, identity = slot} = {}) {
+    dress(identity)
     const working = !waiting && !moving
-    const stride = moving ? sin(t*7) : 0
+    const stride = moving ? sin(stridePhase) : 0
     const breath = sin(t*2+slot)*.009
     torso.position.set(.032*stride,.823+breath+.036*Math.abs(stride),0)
     head.position.set(0,.707,.076)
@@ -432,8 +456,8 @@ export function createRoomWorker(T, slot, room = {}) {
     for (const limb of limbs) {
       const {side, stagger, leg, hand} = limb
       const step = side*stride
-      leg.position.set(side*(moving ? .196 : .248),moving ? Math.max(0,side*cos(t*7))*.105 : 0,
-        moving ? step*.145 : side*stagger)
+      leg.position.set(side*(moving ? .196 : .248),moving ? Math.max(0,side*cos(stridePhase))*.131 : 0,
+        moving ? step*.285 : side*stagger)
       if (moving) {
         hand.position.set(side*.445,.839+.075*step,.087-step*.205)
         hand.rotation.set(.3*step,0,0)

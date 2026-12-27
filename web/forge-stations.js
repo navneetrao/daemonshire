@@ -1,5 +1,6 @@
 // The workstation coordinates are shared with the smith, quench and bench poses.
-export function buildStations({T,scene,mat,box,group,cylinder,stone,quenchBay}){
+export function buildStations(kit){
+ const {T,scene,mat,box,group,cylinder,stone,quenchBay}=kit
  const {sin,cos,PI,min,max}=Math
  const {iron,steel,wood,brass,copper,darkstone,gold,black}=mat
  const up=new T.Vector3(0,1,0)
@@ -163,7 +164,7 @@ export function buildStations({T,scene,mat,box,group,cylinder,stone,quenchBay}){
    block.rotation.y=PI/2+(rand()-.5)*.097
   }
  }
- toolPail(-6.85,1.994,.279,.615)
+ toolPail(6.42,-3.6,.279,.615)
 
  // The trough is open along the smith's side. Its copper supply enters from the raised end.
  const tank=group(quenchBay,5.4,0,2.55)
@@ -209,15 +210,33 @@ export function buildStations({T,scene,mat,box,group,cylinder,stone,quenchBay}){
  cylinder(tank,black,0,1.061,-1.396,.061,.061,.008)
  // Combine environment reflections with the window bars and hot metal mirrored in the ripples.
  const seconds={value:0},immersion={value:0}
+ const reflectionMap={value:null},reflectionLens={value:new T.Matrix4()},reflecting={value:0}
  const water=new T.MeshStandardMaterial({color:0x0c292a,metalness:.12,roughness:.26})
  water.onBeforeCompile=shader=>{
-  Object.assign(shader.uniforms,{seconds,immersion})
+  Object.assign(shader.uniforms,{seconds,immersion,reflectionMap,reflectionLens,reflecting})
   shader.vertexShader='varying vec3 basinPosition; varying vec2 pool;\n'+shader.vertexShader.replace('#include <begin_vertex>',
    '#include <begin_vertex>\n basinPosition=(modelMatrix*vec4(position,1.)).xyz;pool=vec2(position.x,-position.y);')
   shader.fragmentShader=`
    varying vec3 basinPosition;
    varying vec2 pool;
-   uniform float seconds, immersion;
+   uniform float seconds, immersion, reflecting;
+   uniform mat4 reflectionLens;
+   uniform sampler2D reflectionMap;
+   // A moving network of refracted highlights. Fade out cells that are
+   // smaller than a pixel rather than shimmering across a distant room.
+   float caustic(vec2 p) {
+    vec2 cell=floor(p),local=fract(p);
+    vec2 nearest=vec2(8.);
+    for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+     vec2 k=vec2(float(i),float(j)),id=cell+k;
+     vec2 phase=vec2(dot(id,vec2(17.14,4.74)),dot(id,vec2(3.19,13.21)));
+     vec2 delta=k+.5+.339*sin(phase+seconds*vec2(.824,-.911))-local;
+     float d=dot(delta,delta);
+     nearest=vec2(min(d,nearest.x),min(nearest.y,max(d,nearest.x)));
+    }
+    float edge=nearest.y-nearest.x,aa=max(.01,fwidth(edge));
+    return (1.-smoothstep(.008,.048+aa*.66,edge))*(1.-smoothstep(.12,.79,aa));
+   }
    // Filter distant crests as their spacing approaches the projected pixel size.
    vec3 ripple(vec2 offset,float phase){
     float r=length(offset)+.009*sin(21.*offset.x+seconds)*cos(18.*offset.y-seconds);
@@ -243,13 +262,26 @@ export function buildStations({T,scene,mat,box,group,cylinder,stone,quenchBay}){
    float light=pow(max(0.,1.-length((dip+slope*.29)*vec2(4.6,1.65))),2.);
    float churn=length(flow)+.018*sin(37.*flow.x+seconds*4.)*cos(42.*flow.y-seconds*3.);
    float foam=(1.-smoothstep(.042,.135,churn))*(.55+.45*tap.z);
-   totalEmissiveRadiance+=rim*(vec3(.077,.139,.18)*sky*(.62+6.*slope.x)
+   vec2 ray=q*vec2(3.562,4.017)+slope*1.713+vec2(.17*sin(seconds),-.08*seconds);
+   ray+=.164*sin(3.57*ray.yx+seconds*.819+sin(1.37*ray));
+   float caustics=caustic(ray)*(.677+.313*sin(2.839*q.x+1.732*q.y+seconds*.922));
+   totalEmissiveRadiance+=rim*(vec3(.042,.107,.091)*caustics*(.37+.63*sky)
+     +vec3(.077,.139,.18)*sky*(.62+6.*slope.x)*(1.-.82*reflecting)
      +vec3(.09,.17,.19)*(tap.z+quench.z)+vec3(.32,.48,.52)*foam
      +vec3(1.9,.49,.055)*light*immersion);
   `).replace('#include <opaque_fragment>',`
    // Keep the narrow daylight reflection from washing out the deeper water.
    float glint=max(totalSpecular.r,max(totalSpecular.g,totalSpecular.b));
    outgoingLight=(.45+.55*rim)*(totalDiffuse+totalEmissiveRadiance+vec3(.55,.84,.93)*totalSpecular/(1.+5.5*glint));
+   if(reflecting>.5){
+    vec4 clip=reflectionLens*vec4(basinPosition+.377*vec3(slope.x,0.,slope.y),1.);
+    vec2 uvRefl=clip.xy/clip.w*.5+.5;
+    vec3 reflected=texture2D(reflectionMap,clamp(uvRefl,.002,.998)).rgb;
+    float incidence=clamp(dot(nWater,normalize(cameraPosition-basinPosition)),0.,1.);
+    float fresnel=.112+.71*pow(1.-incidence,3.21);
+    vec3 silver=reflected/(1.+.16*reflected)*vec3(.74,.89,.96);
+    outgoingLight+=silver*fresnel*(.63+.37*rim);
+   }
    #include <opaque_fragment>
   `)
  }
@@ -257,6 +289,90 @@ export function buildStations({T,scene,mat,box,group,cylinder,stone,quenchBay}){
  surface.castShadow=false
  surface.rotation.x=-PI/2
  surface.receiveShadow=true
+ // Only the trough uses a second camera. Crop its frustum tightly to the
+ // water quadrilateral so a small framebuffer resolves the reflected room.
+ const mirror=new T.PerspectiveCamera(),clipPlane=new T.Plane(),clip=new T.Vector4()
+ const projected=new T.Matrix4(),previous=new T.Matrix4(),crop=new T.Matrix4()
+ const point=new T.Vector3(),forward=new T.Vector3(),eye=new T.Vector3(),corner=new T.Vector4()
+ const halfW=surface.geometry.parameters.width/2,halfD=surface.geometry.parameters.height/2
+ let target,busy=false,last=-Infinity
+ function bounds(matrix){
+  let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity
+  for(const x of [-halfW,halfW])for(const y of [-halfD,halfD]){
+   point.set(x,y,0).applyMatrix4(surface.matrixWorld).applyMatrix4(matrix)
+   x0=min(x0,point.x);x1=max(x1,point.x)
+   y0=min(y0,point.y);y1=max(y1,point.y)
+  }
+  return [x0,x1,y0,y1]
+ }
+ kit.reflectWater=(renderer,camera,t,overview=false)=>{
+  if(busy||!surface.visible||!camera.isPerspectiveCamera)return
+  surface.updateWorldMatrix(true,false)
+  const level=surface.matrixWorld.elements[13]
+  eye.setFromMatrixPosition(camera.matrixWorld)
+  if(eye.y<=level+.008){reflecting.value=0;return}
+  projected.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+  const resolution=overview?96:224
+  if(target?.width===resolution&&reflecting.value&&previous.equals(projected)&&
+    t>=last&&t-last<(overview ? .31 : .105))return
+  const [left,right,bottom,top]=bounds(projected)
+  if(left>1||right< -1||bottom>1||top< -1)return
+
+  eye.y=2*level-eye.y
+  camera.getWorldDirection(forward).reflect(up)
+  mirror.position.copy(eye)
+  mirror.up.set(0,1,0).transformDirection(camera.matrixWorld).reflect(up)
+  mirror.lookAt(point.copy(eye).add(forward))
+  mirror.near=camera.near;mirror.far=camera.far
+  mirror.updateMatrixWorld()
+  crop.multiplyMatrices(camera.projectionMatrix,mirror.matrixWorldInverse)
+  const [x0,x1,y0,y1]=bounds(crop)
+  const w=(x1-x0)*1.147,h=(y1-y0)*1.147
+  if(!(w>0&&h>0))return
+  crop.set(2/w,0,0,-(x1+x0)/w,0,2/h,0,-(y1+y0)/h,0,0,1,0,0,0,0,1)
+  const lens=mirror.projectionMatrix.multiplyMatrices(crop,camera.projectionMatrix)
+  // Oblique near plane: retain only surfaces above the water. The inverse
+  // projection handles a shifted lens as well as a centred perspective.
+  clipPlane.set(up,-level-.004).applyMatrix4(mirror.matrixWorldInverse)
+  const n=clipPlane.normal
+  clip.set(n.x,n.y,n.z,clipPlane.constant)
+  const inverse=mirror.projectionMatrixInverse.copy(lens).invert()
+  corner.set(Math.sign(n.x),Math.sign(n.y),1,1).applyMatrix4(inverse)
+  const span=clip.dot(corner)
+  if(span<=.00001)return
+  clip.multiplyScalar(2/span)
+  const m=lens.elements
+  m[2]=clip.x-m[3];m[6]=clip.y-m[7];m[10]=clip.z-m[11];m[14]=clip.w-m[15]
+  inverse.copy(lens).invert()
+  if(!target){
+   target=new T.WebGLRenderTarget(resolution,resolution,{
+    type:renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType,
+    generateMipmaps:false
+   })
+   target.texture.name='Quench trough reflection'
+   reflectionMap.value=target.texture
+  }else if(target.width!==resolution)target.setSize(resolution,resolution)
+  const oldTarget=renderer.getRenderTarget(),face=renderer.getActiveCubeFace(),mip=renderer.getActiveMipmapLevel()
+  const shadows=renderer.shadowMap
+  const auto=shadows.autoUpdate,dirty=shadows.needsUpdate,xr=renderer.xr.enabled,clear=renderer.autoClear
+  busy=true
+  try{
+   surface.visible=false
+   renderer.xr.enabled=false
+   shadows.autoUpdate=shadows.needsUpdate=false
+   renderer.autoClear=true
+   renderer.setRenderTarget(target)
+   renderer.render(scene,mirror)
+   reflectionLens.value.multiplyMatrices(lens,mirror.matrixWorldInverse)
+   reflecting.value=1;previous.copy(projected);last=t
+  }finally{
+   surface.visible=true
+   renderer.xr.enabled=xr;renderer.autoClear=clear
+   shadows.autoUpdate=auto;shadows.needsUpdate=dirty
+   busy=false
+   renderer.setRenderTarget(oldTarget,face,mip)
+  }
+ }
  const streamMat=new T.MeshStandardMaterial({color:0x7794a3,metalness:.44,roughness:.17,transparent:true,opacity:.68,depthWrite:false})
  mesh(waterEffects,streamMat,new T.CylinderGeometry(.048,.032,.443,10),5.4,.847,1.154)
  const shine=new T.MeshBasicMaterial({color:0xb9e6ff,transparent:true,opacity:.62,depthWrite:false})

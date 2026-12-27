@@ -1,20 +1,79 @@
+// Derive fine relief once per repeating texture. The source image supplies
+// grain and worn edges, while the original colour and roughness stay intact.
+export function surfaceNormals(T,map){
+ const image=map?.image
+ if(!image?.width||!image.height)return null
+ let {width:w,height:h,data:rgba}=image
+ if(!rgba){
+   if(typeof document==='undefined')return null
+   // Limit the four additional mip chains to about 12 MiB in total.
+   const scale=Math.min(1,768/Math.max(w,h))
+   w=Math.max(1,Math.round(w*scale));h=Math.max(1,Math.round(h*scale))
+   const canvas=document.createElement('canvas')
+   canvas.width=w;canvas.height=h
+   const ctx=canvas.getContext('2d',{willReadFrequently:true})
+   if(!ctx)return null
+   ctx.drawImage(image,0,0,w,h)
+   try{rgba=ctx.getImageData(0,0,w,h)?.data}
+   catch(error){if(error.name==='SecurityError')return null;throw error}
+ }
+ if(rgba?.length!==4*w*h)return null
+ const height=new Float32Array(w*h),pixels=new Uint8Array(w*h*4)
+ let seed=7289
+ for(let i=0;i<height.length;i++){
+   const k=4*i,luma=(.2126*rgba[k]+.7152*rgba[k+1]+.0722*rgba[k+2])/255
+   // Dark cracks fall away more sharply than the highlights on a flat face.
+   // Perturb height rather than normal direction so the grain has real slopes.
+   seed=(Math.imul(seed,1664525)+1013904223)>>>0
+   height[i]=luma*(1.35-.53*luma)+(seed/4294967296-.5)*.033
+ }
+ // A wrapped Sobel derivative is continuous across repeated tile edges.
+ // In a flipped DOM image the positive V axis points towards smaller rows.
+ const ySign=map.flipY?1:-1
+ for(let y=0;y<h;y++){
+   const row=y*w,up=(y?y-1:h-1)*w,down=(y+1===h?0:y+1)*w
+   for(let x=0;x<w;x++){
+     const left=x?x-1:w-1,right=x+1===w?0:x+1
+     const a=height[up+left],b=height[up+right],c=height[down+left],d=height[down+right]
+     const dx=.62*(a-b+c-d+2*(height[row+left]-height[row+right]))
+     const dy=.62*ySign*(c+d-a-b+2*(height[down+x]-height[up+x]))
+     const gain=127.5/Math.sqrt(1+dx*dx+dy*dy),k=4*(row+x)
+     pixels[k]=Math.round(127.5+dx*gain)
+     pixels[k+1]=Math.round(127.5+dy*gain)
+     pixels[k+2]=Math.round(127.5+gain)
+     pixels[k+3]=255
+   }
+ }
+ const normals=new T.DataTexture(pixels,w,h)
+ normals.colorSpace=T.NoColorSpace;normals.flipY=map.flipY
+ normals.wrapS=normals.wrapT=T.RepeatWrapping
+ normals.repeat.copy(map.repeat);normals.offset.copy(map.offset)
+ normals.center.copy(map.center);normals.rotation=map.rotation
+ normals.anisotropy=map.anisotropy
+ normals.magFilter=T.LinearFilter;normals.minFilter=T.LinearMipmapLinearFilter
+ normals.generateMipmaps=true;normals.needsUpdate=true
+ return normals
+}
+
 // Forge world units are metres. Local up is +Y and the rear wall sits at Z = -5.
 export function forgeKit(T,scene,textures){
  let seed=452
  const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
  const {stone:rock,floor}=textures
- const finish=(color,roughness,metalness,map,bumpScale=.005)=>new T.MeshStandardMaterial({
-   color,roughness,metalness,...map&&{map,bumpMap:map,bumpScale}
+ const relief=(map,strength,bumpScale,bumpMap=map)=>map.surfaceNormals?
+   {normalMap:map.surfaceNormals,normalScale:new T.Vector2(strength,strength)}:{bumpMap,bumpScale}
+ const finish=(color,roughness,metalness,map,strength,bumpScale)=>new T.MeshStandardMaterial({
+   color,roughness,metalness,...map&&{map,...relief(map,strength,bumpScale)}
  })
  const mat={
-   stone:finish(0xe0dfdf,.79,.02,rock,.036),
-   darkstone:finish(0x898889,.87,0,rock,.025),
-   trim:finish(0xf4e7d7,.68,.035,rock,.019),
+   stone:finish(0xe0dfdf,.79,.02,rock,.84,.036),
+   darkstone:finish(0x898889,.87,0,rock,.68,.025),
+   trim:finish(0xf4e7d7,.68,.035,rock,.49,.019),
    iron:finish(0x474247,.54,.71),steel:finish(0x96979b,.39,.77),
    copper:finish(0xb06b44,.46,.7),gold:finish(0xfcc566,.33,.75),
    brass:finish(0xd39747,.42,.72),black:finish(0x1d1818,.88,.05),
-   wood:textures.wood?finish(0xf5dcbd,.72,.035,textures.wood,.014):finish(0x80502d,.76,.06,rock,.012),
-   floor:finish(0xa4a7b5,.53,.07,floor,.068)
+   wood:textures.wood?finish(0xf5dcbd,.72,.035,textures.wood,.46,.014):finish(0x80502d,.76,.06,rock,.34,.012),
+   floor:finish(0xa4a7b5,.53,.07,floor,.95,.068)
  }
  // Break up the gloss, preserving the deeper pits between worn flagstones.
  mat.floor.roughnessMap=floor.clone()
@@ -23,7 +82,8 @@ export function forgeKit(T,scene,textures){
  const wear=textures.metal.clone()
  wear.colorSpace=T.NoColorSpace
  for(const m of [mat.iron,mat.steel,mat.gold,mat.brass,mat.copper]){
-   m.map=textures.metal;m.bumpMap=wear;m.bumpScale=.011
+   m.map=textures.metal
+   Object.assign(m,relief(textures.metal,.28,.011,wear))
    m.color.multiplyScalar(1.87)
    m.roughnessMap=wear;m.roughness*=1.56
  }

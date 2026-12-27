@@ -1,3 +1,5 @@
+import {buildObservatoryDome} from './observatory-dome.js'
+
 // The meridian circle, telescope and its observer share an optical axis.
 // In the telescope frame +Z is horizontal sight direction, +Y is up.
 export function buildObservatory(kit) {
@@ -110,7 +112,7 @@ export function buildObservatory(kit) {
   const atlas=new T.MeshStandardMaterial({map:chart,roughness:.69,emissiveMap:chart,emissive:0x87bfff,emissiveIntensity:.75})
   const archway=group(scene)
   const radius=8.28, bay=tau/10, span=2*radius*sin(bay/2), apothem=radius*cos(bay/2)
-  const floor=new T.CircleGeometry(9.3,80)
+  const floor=new T.CircleGeometry(8.38,80)
   const uv=floor.attributes.uv
   for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*3.5,uv.getY(i)*3.5)
   mesh(scene,floor,slate).rotation.x=-PI/2
@@ -119,55 +121,93 @@ export function buildObservatory(kit) {
     g.rotation.y=-a
     return g
   }
-  function window(p) {
-    // Recessed voussoirs leave the central bays open to the night sky.
-    const r=span/2-.33, spring=2.61
-    for(let i=0;i<17;i++){
-      const a=i*PI/17+.003,b=(i+1)*PI/17-.003
-      const outer=r+(i===8?.46:.345)
-      const path=new T.Shape()
-      path.absarc(0,0,r,a,b,false)
-      path.absarc(0,0,outer,b,a,true)
-      path.closePath()
-      mesh(p,new T.ExtrudeGeometry(path,{depth:.49,bevelSize:.01,bevelThickness:.012,
-        bevelSegments:1,curveSegments:12}),i===8?trim:navy,0,spring,-.245)
-    }
-    ring(p,brass,0,spring,.234,r+.076,.038,true,PI)
-    ring(p,darkstone,0,spring,.228,r+.217,.095,true,PI)
-    star(p,gold,0,spring+r+.196,.356,.17)
-    for(const side of [-1,1]){
-      const x=side*(r-.032)
-      cylinder(p,navy,x,1.62,.182,.086,.115,2.19)
-      for(const y of [.64,2.45,2.59])cylinder(p,brass,x,y,.182,.139,.139,.078)
-    }
-    for(let i=0;i<6;i++) stone(p,navy,(i-2.5)*span/6,.206,0,span/6-.009,.427,.55)
-    box(p,darkstone,0,.47,0,span,.124,.593,.018)
-    box(p,brass,0,.84,0,span,.051,.067,.01)
-    for(let i=-6;i<=6;i++){
-      const x=i*.313
-      cylinder(p,iron,x,.69,0,.019,.035,.33,7)
-      cylinder(p,brass,x,.72,0,.04,.041,.058,8)
-    }
-  }
+  // The Observatory is the eastern tower's roof. A low open parapet
+  // follows the circular stone deck, with a break at the library stair.
+  const gunmetal=steel.clone(),silver=steel.clone()
+  gunmetal.color.set(0x526e8c).multiplyScalar(1.65)
+  gunmetal.roughness=.57
+  silver.color.set(0xbcd4e6).multiplyScalar(1.81)
+  silver.metalness=.54
+  disc(archway,navy,-.34,8.38,.658,80)
+  for(const y of [-.11,-.46])ring(archway,brass,0,y,0,8.364,.054)
   for(let i=-3;i<=3;i++){
+    if(i===-2)continue
     const g=polar(archway,apothem,i*bay)
-    window(g)
-    if(i===-2||i===-3)box(g,navy,0,2.49,-.14,span,5.01,.36)
+    for(let j=0;j<6;j++)stone(g,navy,(j-2.5)*span/6,.118,0,span/6-.009,.257,.43)
+    box(g,darkstone,0,.281,0,span,.093,.477,.013)
+    for(const y of [.404,.927])box(g,brass,0,y,0,span,.061,.079,.009)
+    for(let k=-7;k<=7;k++){
+      const x=k*.323
+      cylinder(g,gunmetal,x,.63,0,.024,.033,.589,7)
+      if(k%2===0)cylinder(g,brass,x,.712,0,.052,.044,.087,8)
+    }
   }
   for(let i=-4;i<=3;i++){
     const g=polar(archway,radius,(i+.5)*bay)
-    for(let j=0;j<9;j++)stone(g,j%3===0?darkstone:navy,0,.278+j*.558,0,.603,.552,.73)
-    for(const [y,w,h] of [[.12,.986,.24],[.35,.84,.23],[.536,.761,.10],[2.452,.73,.111],[2.644,.878,.21],[4.936,1,.282]])
-      box(g,navy,0,y,0,w,h,w,.021)
-    for(const x of [-.232,.232]){
-      cylinder(g,darkstone,x,1.5,.339,.109,.14,1.84)
-      for(const y of [.592,2.38])cylinder(g,brass,x,y,.339,.146,.146,.081)
-    }
-    for(const y of [.446,2.526])box(g,brass,0,y,0,.866,.033,.872,.009)
-    const rib=new T.CatmullRomCurve3([vec(0,2.66,.21),vec(0,4.16,.71),vec(0,5.82,2.6),vec(0,7.26,5.24),vec(0,7.72,8.28)])
-    mesh(g,new T.TubeGeometry(rib,22,.162,8),navy)
-    mesh(g,new T.TubeGeometry(rib,22,.036,6),brass,.131,-.09,.063)
+    cylinder(g,navy,0,.465,0,.217,.284,.941,8)
+    for(const y of [.178,.879,.986])cylinder(g,brass,0,y,0,.254,.254,.069,8)
+    if(i> -2&&i!==1)lantern(g,0,1.015,0,.84)
   }
+  const observe=buildObservatoryDome(kit)
+  // The front meridian truss carries the scale, winches and lanterns.
+  const frame=group(scene,0,0,.287)
+  function track(a,edge=0,back=0){
+    return [(8.235+edge)*cos(a),1.11+(7.17+edge)*sin(a),back-.186*sin(a)]
+  }
+  function rail(m,edge,back,width){
+    const curve=new T.CatmullRomCurve3(Array.from({length:53},(_,j)=>vec(...track(j*PI/52,edge,back))))
+    mesh(frame,new T.TubeGeometry(curve,96,width,8),m)
+  }
+  for(const z of [-.41,.125]){
+    rail(gunmetal,.192,z,.091)
+    rail(silver,.208,z+.054,.033)
+    rail(gunmetal,-.192,z,.094)
+    rail(brass,-.211,z+.048,.036)
+    for(let k=0;k<50;k++){
+      const a=k*PI/50,b=(k+1)*PI/50,s=k%2?1:-1
+      line(frame,silver,track(a,.171*s,z),track(b,-.171*s,z),.032,6)
+      if(z>0)sphere(frame,gold,...track(a,.16*s,z+.082),.047)
+    }
+  }
+  for(let i=0;i<=20;i++){
+    const a=i*PI/20
+    for(const h of [-.19,.19])line(frame,steel,track(a,h,-.43),track(a,h,.144),.048)
+    line(frame,brass,track(a,-.23,.199),track(a,.23,.199),.04)
+    if(i%2===0){
+      const [x,y,z]=track(a,0,.232)
+      ring(frame,brass,x,y,z,.161,.03,true)
+      star(frame,gold,x,y,z+.021,.152)
+      sphere(frame,starlight,x,y,z+.05,.046)
+    }
+  }
+  rail(brass,-.359,.139,.033)
+  for(let j=0;j<=104;j++){
+    const a=PI*j/104
+    line(frame,j%4?steel:gold,track(a,-.342,.155),track(a,j%4?-.402:-.496,.155),j%4?.012:.022,5)
+  }
+  // Split bronze shoes, raking braces and pinned bearings at the two
+  // feet. The telescope's whole sight line stays clear of the mechanism.
+  for(const side of [-1,1]){
+    const shoe=group(frame,side*8.235,0,-.143)
+    for(const [y,r,b,h,m] of [[.157,.497,.61,.314,navy],[.362,.46,.51,.096,brass],
+       [.685,.317,.423,.56,gunmetal],[.963,.479,.446,.119,brass],[1.078,.458,.473,.133,steel]])
+      cylinder(shoe,m,0,y,0,r,b,h,10)
+    for(const s of [-1,1]){
+      line(shoe,gunmetal,[-side*.55,.115,2.076+s*.312],[-side*.429,2.64,-.105+s*.204],.078)
+      line(shoe,brass,[-side*.55,.115,2.076+s*.312],[side*.037,1.067,s*.251],.042)
+    }
+    ring(shoe,brass,0,1.148,.374,.251,.048,true)
+    star(shoe,gold,0,1.148,.413,.227)
+    const [x,y,z]=track(side>0?.666:PI-.666,-.336,.148)
+    line(frame,iron,[x,y,z],[x,y-.522,z],.021)
+    lantern(frame,x,y-1.316,z,.94)
+    light(frame,x,y-.96,z+.066,0xffb56c,4.41,3.84)
+  }
+  const [mx,my,mz]=track(PI/2,0,.226)
+  const crest=group(frame,mx,my,mz)
+  for(const [r,m] of [[.386,brass],[.31,silver]])ring(crest,m,0,0,.046,r,.037,true)
+  star(crest,gold,0,0,.073,.39)
+  sphere(crest,starlight,0,0,.125,.112)
   // A tiered compass rose cut into a blue stone turntable.
   const cx=-.5,cz=-1.05, deck=.54
   const platform=group(scene,cx,0,cz)
@@ -252,8 +292,8 @@ export function buildObservatory(kit) {
       line(gauge,gold,[0,0,.092],[.33,-.684,.088],.027)
     }
   }
-  const tube=group(mount,0,pivot,0)
-  tube.rotation.x=-inclination
+  const tube=new T.Group()
+  tube.name='Observatory telescope'
   function tubeSection(p,m,z0,z1,r0,r1=r0){
     const o=cylinder(p,m,0,0,(z0+z1)/2,r1,r0,z1-z0,56)
     o.rotation.x=PI/2
@@ -299,6 +339,8 @@ export function buildObservatory(kit) {
   tubeSection(finder,enamel,-.87,.523,.074,.097)
   for(const z of [-.84,-.544,.215,.56])tubeSection(finder,brass,z-.056,z+.056,z>0?.122:.097)
   for(const z of [-.54,.206])line(finder,brass,[0,-.233,z],[0,0,z],.038)
+  dynamic(mount,tube,0,pivot,0)
+  tube.rotation.x=-inclination
   const opticalDistance=2.275*cos(inclination)+.414
   const seats=[
     [cx-opticalDistance*sin(bearing)+.078*cos(bearing),deck,cz-opticalDistance*cos(bearing)-.078*sin(bearing),bearing],
@@ -431,16 +473,23 @@ export function buildObservatory(kit) {
       plume.quaternion.setFromUnitVectors(vec(0,1,0),vec(-.176,.408,.066).normalize())
     }
   }
-  function books(p,count,bays){
-    box(p,wood,0,count*.285,0,4.37,count*.57,.151)
+  function books(p,count,bays,passage=false){
+    if(passage){
+      for(const s of [-1,1])box(p,wood,s*1.55,count*.285,0,1.373,count*.57,.151)
+      box(p,wood,0,2.956,0,1.76,.195,.151)
+    }else box(p,wood,0,count*.285,0,4.37,count*.57,.151)
     for(let j=0;j<=count;j++){
       const y=.164+j*.566
-      box(p,wood,0,y,.211,4.517,.098,.591,.016)
-      box(p,brass,0,y+.034,.515,4.427,.018,.016)
+      const split=passage&&j<5
+      for(const x of split?[-1.554,1.554]:[0]){
+        box(p,wood,x,y,.211,split?1.398:4.517,.098,.591,.016)
+        box(p,brass,x,y+.034,.515,split?1.366:4.427,.018,.016)
+      }
       if(j===count)continue
       for(let n=0;n<bays;n++){
-        const left=-2.15+n*4.3/bays+.088
-        const end=left+4.3/bays-.168
+        if(split&&n===1)continue
+        const left=-2.15+n*4.3/bays+.088+(split&&n===2 ? .194 : 0)
+        const end=left+4.3/bays-.168-(split ? .194 : 0)
         let x=left
         while(x<end-.092){
           const w=Math.min(.088+random()*.153,end-x),h=.286+random()*.18
@@ -453,7 +502,7 @@ export function buildObservatory(kit) {
       }
     }
     for(let j=0;j<=bays;j++){
-      const x=-2.15+j*4.3/bays,h=count*.566+.232
+      const x=passage&&(j===1||j===2)?(j===1?-.904:.904):-2.15+j*4.3/bays,h=count*.566+.232
       box(p,wood,x,h/2,.281,.125,h,.531,.012)
       box(p,brass,x,h/2,.556,.026,h,.014)
       sphere(p,gold,x,h+.052,.273,.081)
@@ -461,7 +510,94 @@ export function buildObservatory(kit) {
   }
   const library=polar(scene,apothem-.116,-bay)
   books(library,5,3)
-  books(polar(scene,apothem-.349,-bay*2),7,3)
+  // An actual opening through the stacks. The servants' stair turns a
+  // quarter circle behind the left jamb, hiding the start of the walk.
+  const west=polar(scene,apothem-.349,-bay*2)
+  books(west,5,3,true)
+  // A shallow pent roof shelters the scrolls and the stair landing.
+  box(west,black,0,1.59,-2.458,4.84,3.27,.23)
+  box(west,darkstone,.997,1.63,-1.173,.321,3.29,2.426)
+  box(west,darkstone,-2.369,1.63,-1.293,.214,3.29,2.541)
+  box(west,gunmetal,-.591,3.281,-.848,3.744,.159,3.482,.035)
+  for(const side of [-1,1]){
+    const pitch=side*.286
+    const slope=group(west,-.591+side*.928,3.668,-.848)
+    slope.rotation.z=-pitch
+    for(let j=0;j<6;j++)box(slope,j%2?enamel:gunmetal,0,0,(j-2.5)*.594,1.971,.104,.592,.011)
+    for(let j=-3;j<=3;j++)box(slope,brass,0,.062,j*.594,1.969,.035,.047)
+    box(west,brass,-.591+side*1.869,3.366,-.848,.052,.082,3.612)
+  }
+  line(west,copper,[-.591,3.979,-2.682],[-.591,3.979,.992],.061)
+  for(const z of [-2.599,.913]){
+    cylinder(west,brass,-.591,4.102,z,.032,.082,.294)
+    sphere(west,gold,-.591,4.26,z,.071)
+  }
+  for(const [g,width] of [[west,4.722],[library,4.666]]){
+    box(g,gunmetal,0,3.198,.231,width,.167,1.172,.025)
+    box(g,brass,0,3.196,.818,width,.044,.042)
+    for(let i=-3;i<=3;i++)box(g,brass,.678*i,3.285,.246,.039,.042,1.167)
+  }
+  // Carry the outboard stair on corbels. The side return is exposed
+  // when looking across the clock bridge, so give it a lit lancet.
+  const landing=group(west,-2.491,0,-1.208)
+  landing.rotation.y=-PI/2
+  for(const [y,w,d,h,m] of [[-.167,5.05,3.682,.342,darkstone],[-.373,4.958,3.572,.121,brass],[-.503,4.772,3.381,.175,navy]])
+    box(west,m,0,y,-.896,w,h,d,.021)
+  for(const x of [-2.18,0,2.18]){
+    line(west,gunmetal,[x,-.438,-2.431],[x,-2.452,.653],.189)
+    line(west,brass,[x,-.621,-2.431],[x,-2.592,.653],.051)
+    box(west,navy,x,-1.613,.348,.413,2.412,.724,.024)
+  }
+  for(const side of [-1,1]){
+    const x=side*1.107
+    cylinder(landing,gunmetal,x,1.57,.065,.101,.155,3.197,8)
+    for(const y of [.128,.615,2.638,3.134])cylinder(landing,brass,x,y,.065,.178,.178,.083,8)
+    line(landing,brass,[.491*side,1.922,.06],[0,2.721,.06],.052)
+  }
+  for(const y of [.23,.616,3.143])box(landing,copper,0,y,.032,2.54,.092,.104)
+  box(landing,iron,0,1.58,.047,.978,1.681,.103,.028)
+  for(const s of [-1,1]){
+    box(landing,flame,s*.162,1.703,.113,.251,1.054,.042)
+    for(const y of [1.419,1.89])box(landing,brass,s*.162,y,.147,.317,.049,.031)
+  }
+  box(landing,brass,0,1.102,.161,1.093,.105,.304,.014)
+  light(landing,0,1.677,.68,0xffaa60,3.36,2.55)
+  for(const s of [-1,1]){
+    for(let j=0;j<5;j++)stone(west,navy,s*.867,j*.39+.195,.349,.195,.387,.511)
+    box(west,trim,s*.866,1.938,.341,.27,.102,.603)
+  }
+  for(let i=0;i<11;i++){
+    const path=new T.Shape(),a=i*PI/11+.005,b=(i+1)*PI/11-.005
+    path.absarc(0,0,.778,a,b,false)
+    path.absarc(0,0,i===5?.966:.933,b,a,true)
+    path.closePath()
+    mesh(west,new T.ExtrudeGeometry(path,{depth:.516,bevelEnabled:false,curveSegments:10}),
+      i===5?trim:navy,0,1.96,.098)
+  }
+  ring(west,brass,0,1.961,.608,.802,.021,true,PI)
+  const toWorld=(p,x,y,z)=>vec(x,y,z).applyQuaternion(p.quaternion).add(p.position).toArray()
+  const stair=[]
+  for(let i=0;i<4;i++){
+    const z=.365-i*.302,y=.166*(i+1)
+    box(west,darkstone,0,y-.1,z,1.61,.2,.302,.008)
+    stair.push(toWorld(west,0,y,z))
+  }
+  const turn=-.692, r=.838
+  for(let i=0;i<4;i++){
+    const a=i*PI/8,b=a+PI/8,m=(a+b)/2,y=.166*(i+5)
+    const s=new T.Shape()
+    s.absarc(0,0,1.654,a,b,false);s.absarc(0,0,.022,b,a,true);s.closePath()
+    mesh(west,new T.ExtrudeGeometry(s,{depth:.202,bevelEnabled:false,curveSegments:14}),
+      darkstone,-r,y-.202,turn).rotation.x=-PI/2
+    stair.push(toWorld(west,r*(cos(m)-1),y,turn-r*sin(m)))
+  }
+  box(west,navy,-1.588,1.228,-1.528,1.5,.2,1.651)
+  stair.push(toWorld(west,-1.638,1.328,-1.528))
+  stair.reverse()
+  stair.push(toWorld(west,0,0,.682),toWorld(west,0,0,1.685))
+  lantern(west,-1.124,1.996,.702,.705)
+  box(west,brass,-1.124,1.957,.635,.362,.083,.47)
+  light(west,-.74,2.283,.775,0xff9241,3.4,3.15)
   const ladder=group(library,-.687,.048,1.142)
   ladder.rotation.x=-.167
   for(const s of [-1,1]){
@@ -594,16 +730,11 @@ export function buildObservatory(kit) {
   lantern(north,.678,.91,.131,.846)
   light(north,.692,1.433,.099,0xffad50,6.1,4.37)
 
-  lantern(library,1.649,3.051,.309,1.023)
+  lantern(library,1.649,3.302,.309,.914)
   lantern(library,.82,0,.849)
   light(library,.722,.881,1.505,0xff9844,9.8,5.8)
   light(library,1.681,3.553,.716,0xffaa4c,7.15,4.878)
-  for(const i of [-1,1,2]){
-    const bayLight=polar(scene,radius-.823,(i+.5)*bay,2.675)
-    lantern(bayLight,0,0,0,1.1)
-    line(bayLight,iron,[0,.957,0],[0,2.291,-.34],.023)
-  }
-  const fire=group(platform,.375,deck,2.172)
+  const fire=group(platform,.375,deck,2.427)
   lantern(fire,0,0,0,.941)
   light(fire,0,.531,0,0xffa34a,7.35,4.555)
   light(mount,-.744,2.64,-1.825,0xffc277,4.59,3.923)
@@ -627,6 +758,74 @@ export function buildObservatory(kit) {
   const stars=new T.Points(motes,new T.PointsMaterial({color:0xc3deff,size:.016,blending:T.AdditiveBlending,
     transparent:true,opacity:.54,depthWrite:false}))
   scene.add(stars)
+  // Dust catches a narrow shaft at the open steel span, attenuated
+  // at the edges of the arch and where the light meets the platform.
+  const beam=new T.PlaneGeometry(1,1)
+  const {position,uv:texel}=beam.attributes
+  for(let j=0;j<position.count;j++){
+    const q=texel.getY(j)
+    position.setXYZ(j,1.328+3.824*q+(texel.getX(j)-.5)*(3.7-1.234*q),.03+4.06*q,.061-5.769*q)
+  }
+  const haze=new T.ShaderMaterial({
+    side:T.DoubleSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:`varying vec2 v;
+      void main(){
+        float feather=smoothstep(.0,.29,min(v.x,1.-v.x))*smoothstep(.0,.25,min(v.y,1.-v.y));
+        float bands=.74+.17*sin(v.x*23.)+.09*sin(v.x*41.);
+        gl_FragColor=vec4(.39,.61,1.,feather*bands*.082);
+      }`
+  })
+  const shaft=mesh(scene,beam,haze)
+  shaft.castShadow=shaft.receiveShadow=false
+  const drift=[]
+  for(let j=0;j<92;j++){
+    const q=random()
+    drift.push(1.328+3.824*q+(random()-.5)*2.421,.03+4.06*q,.061-5.769*q+(random()-.5)*.805)
+  }
+  const pollen=new T.BufferGeometry()
+  pollen.setAttribute('position',new T.Float32BufferAttribute(drift,3))
+  const glints=new T.Points(pollen,new T.PointsMaterial({color:0xb3d9ff,size:.023,
+    transparent:true,opacity:.59,depthWrite:false,blending:T.AdditiveBlending}))
+  scene.add(glints)
+
+  // Sample each tread along a radial line. The front arc leaves an aisle
+  // between the telescope's pedestal and the lantern on the brass dial.
+  function climb(x,z){
+    const d=Math.hypot(x,z)
+    return [[3.719,0],[3.384,.18],[3.091,.36],[2.79,deck]]
+      .map(([r,y])=>[cx+r*x/d,y,cz+r*z/d])
+  }
+  const across=[[-4.82,0,-1.027],[-4.378,0,-.051],...climb(-.909,.417),
+    [-2.195,deck,.411],[-1.172,deck,.629],[.466,deck,.639]]
+  const routes=[
+    [[-4.803,0,-2.365],...climb(seats[0][0]-cx,seats[0][2]-cz)],
+    [[-5.153,0,-.764],[-5.044,0,.369]],
+    [...across,[1.42,deck,.395],...climb(.913,.408).reverse()],
+    [[-4.413,0,-2.656],[-3.505,0,-3.789],[-2.341,0,-4.837],[-1.166,0,-5.325]],
+    [...across,...climb(.531,.848).reverse(),[1.428,0,2.544]],
+  ].map((path,i)=>[...stair,...path,seats[i].slice(0,3)])
+  function roost(x,y,z,yaw){
+    const p=group(scene,x,y,z)
+    p.rotation.y=yaw
+    disc(p,brass,.046,.173,.092,12)
+    cylinder(p,wood,0,.604,0,.041,.073,1.082,10)
+    disc(p,brass,1.066,.079,.086,10)
+    line(p,wood,[-.267,1.152,0],[.267,1.152,0],.052,12)
+    for(const s of [-1,1])sphere(p,gold,s*.266,1.152,0,.071)
+    return [x,y+1.204,z,yaw]
+  }
+  function tablePerch(p,x,y,z,yaw){
+    p.updateWorldMatrix(true,false)
+    return [...vec(x,y,z).applyMatrix4(p.matrixWorld).toArray(),yaw]
+  }
+  const perches=[
+    roost(-1.986,deck,-.708,-.566),
+    tablePerch(drafting,1.103,1.255,.147,-.651),
+    roost(4.41,0,2.485,-.524),
+    tablePerch(north,-.739,.9,.197,-.349),
+    tablePerch(record,.926,1.174,.086,-.616),
+  ]
 
   function equip(i,{tool}) {
     if(i!==1&&i!==4)return
@@ -676,14 +875,17 @@ export function buildObservatory(kit) {
       left.position.set(.298*cos(a),1.366+.298*sin(a),.575)
     }
   }
-  function update(t,active){
+  function update(t,active,snap=false){
+    const elevation=observe(t,!!active[0],snap)
+    tube.rotation.x=-.162-elevation*(inclination-.162)
     focus.rotation.z=active[0]?focusAngle(t):0
     drive.rotation.z=active[2]?crankAngle(t):.469
     alidade.rotation.z=active[3]?dialAngle(t):-.328
     orbits.forEach((arm,j)=>{arm.rotation.y=j*1.94+t*(.637/(j+1))})
     stars.position.set(.16*cos(.453*t),.104*sin(t*.336),.149*sin(.47*t))
+    glints.position.set(.185*sin(.463*t),.122*sin(.352*t),.135*cos(.402*t))
     flame.emissiveIntensity=4.53+.38*sin(7*t)+.26*cos(14.3*t)
   }
-  return {turnScale:.74,seats,pose,equip,update,target:[-.097,1.69,-.126],azimuth:-.122,elevation:.322,
-    distance:18.53,exposure:1.015,skyCrop:[.047,.077,.965,.974]}
+  return {turnScale:.74,seats,routes,perches,pose,equip,update,target:[-.097,3.54,-.126],minHalfFov:.294,azimuth:-.122,elevation:.322,
+    distance:22.46,exposure:1.038}
 }

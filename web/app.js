@@ -972,7 +972,7 @@ async function pollLive(watch){
 requestAnimationFrame(frame)
 const entrance=/^#(observatory|skyport|forge|alchemy)(-demo)?$/.exec(globalThis.location?.hash)
 if(entrance)tower.enterRoom(['observatory','skyport','forge','alchemy'].indexOf(entrance[1]))
-if(entrance?.[2]){
+if(entrance?.[2]||globalThis.location?.hash==='#tower-demo'){
   example()
   moveTo(14)
   fillWindow(true)
