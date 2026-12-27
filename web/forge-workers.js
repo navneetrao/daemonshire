@@ -1,5 +1,8 @@
 import {sculptGnome} from './gnome-head.js'
 
+// Travel between successive heel strikes of the same boot, in model space.
+export const walkingCycle=1.32
+
 // The local origin is between the boots. +Z points at the workstation.
 // Each rigid part owns one indexed mesh per finish, including small details.
 export function createRoomWorker(T, slot, room = {}) {
@@ -224,22 +227,27 @@ export function createRoomWorker(T, slot, room = {}) {
     add(bone,color,g)
   }
   const limbs = [-1, 1].map(side => {
-    const leg = joint(), upper = joint(), lower = joint(), hand = joint()
+    const boot=joint(),shin=joint(),thigh=joint()
+    const upper=joint(),lower=joint(),hand=joint()
     const stagger = slot === 2 || slot === 1 || slot === 4 ? .175 : .075
-    leg.rotation.y = side * .19
+    const label=side<0?'Right':'Left'
+    boot.name=label+' boot'
+    shin.name=label+' shin'
+    thigh.name=label+' thigh'
+    // Keep the boot sole rigid as the ankle flexes inside the gaiter.
+    // The sculpt coordinates below are measured from the standing floor.
     // A separate heel and a raised toe break the shadow under the instep.
-    loft(leg, dark, [[.003,.114,.088,-.079],[.065,.123,.093,-.072]], 10)
-    loft(leg, 0x32221c, [[.007,.133,.145,.142],[.028,.149,.161,.142],
+    loft(boot, dark, [[.003,.114,.088,-.079],[.065,.123,.093,-.072]], 10)
+    loft(boot, 0x32221c, [[.007,.133,.145,.142],[.028,.149,.161,.142],
       [.039,.151,.234,.067],[.059,.149,.234,.064]], 16)
-    loft(leg, edging, [[.043,.151,.237,.067],[.055,.155,.238,.068],
+    loft(boot, edging, [[.043,.151,.237,.067],[.055,.155,.238,.068],
       [.07,.148,.23,.066]], 16)
-    loft(leg, 0x77402a, [[.056,.148,.229,.065],[.104,.146,.223,.061],
+    loft(boot, 0x77402a, [[.056,.148,.229,.065],[.104,.146,.223,.061],
       [.147,.135,.204,.055],[.176,.117,.164,.024,0,.86],[.196,.115,.135,.008],
-      [.221,.127,.129,-.009],[.242,.115,.124,-.013,0,.54],
-      [.277,.126,.138,-.01],[.34,.121,.131,-.009]], 16, .019)
+      [.221,.115,.123,-.009],[.24,.08,.075,-.013,0,.54]], 16, .019)
     // The toe wears lighter above a dark welt. Compress the vamp a little
     // at the flex line and push the leather out over the larger toe.
-    cut(leg, 0x925536, [[.066,.14,.129,.165,.62],[.084,.146,.135,.164,.86],
+    cut(boot, 0x925536, [[.066,.14,.129,.165,.62],[.084,.146,.135,.164,.86],
       [.114,.143,.131,.163,1.08],[.149,.123,.118,.166,1.13],[.169,.097,.091,.163,.97],
       [.181,.069,.063,.161,.85],[.188,.04,.035,.158,.95]],16,([h,rx,rz,z,w],a)=>{
       const toe = Math.max(0,cos(a)), scuff = .5+.5*sin(side*1.33+7*a+28*h)
@@ -248,26 +256,31 @@ export function createRoomWorker(T, slot, room = {}) {
         z+rz*cos(a),w*(.87+toe*(.12+.26*scuff))]
     })
     for (const k of [-1,1]) {
-      stitch(leg, edging, [k*.126,.08,.094], [k*.095,.155,.121], .008)
-      stitch(leg, edging, [k*.095,.155,.121], [0,.186,.134], .008)
+      stitch(boot, edging, [k*.126,.08,.094], [k*.095,.155,.121], .008)
+      stitch(boot, edging, [k*.095,.155,.121], [0,.186,.134], .008)
     }
-    loft(leg, dark, [[.218,.128,.141,-.009],[.238,.139,.148,-.009],
+    const gaiter=joint(shin),breeches=joint(thigh)
+    gaiter.position.y=-.174
+    breeches.position.y=-.47
+    loft(gaiter,0x77402a,[[.124,.077,.074],[.171,.114,.121],[.199,.119,.128],
+      [.219,.126,.13,-.009],[.244,.115,.124,-.013,0,.54],[.34,.121,.131,-.009]],16,.019)
+    loft(gaiter, dark, [[.218,.128,.141,-.009],[.238,.139,.148,-.009],
       [.304,.135,.145,-.009],[.318,.128,.136,-.009]], 14)
-    loft(leg, leather, [[.236,.142,.15,-.009],[.295,.142,.151,-.009]], 14)
+    loft(gaiter, leather, [[.236,.142,.15,-.009],[.295,.142,.151,-.009]], 14)
     // The buckle sits on the outside of the boot, visible in profile.
     const angle = side*.57
     const gilt = 0xf4b453
-    box(leg, gilt, [side*.077,.266,.12], [.126,.075,.022], angle)
-    box(leg, dark, [side*.085,.266,.132], [.088,.044,.015], angle)
-    box(leg, gilt, [side*.102,.266,.133], [.058,.013,.014], angle)
-    stud(leg, gilt, [-side*.049,.265,.134], .012)
-    loft(leg, 0x45503b, [[.302,.119,.117],[.344,.148,.157,.012],[.368,.134,.151,.02,0,.53],
-      [.402,.166,.173,.022],[.442,.176,.177,.021],[.498,.153,.164,.03-side*stagger*.25,0,.83],
-      [.56,.173,.182,.015-side*stagger*.38,-side*.02],[.77,.183,.177,-side*stagger*.75,-side*.075],
-      [.84,.137,.15,-side*stagger,-side*.079]], 16, .056)
-    loft(leg, hood, [[.311,.13,.133],[.321,.14,.143],[.352,.149,.154,.015],
+    box(gaiter, gilt, [side*.077,.266,.12], [.126,.075,.022], angle)
+    box(gaiter, dark, [side*.085,.266,.132], [.088,.044,.015], angle)
+    box(gaiter, gilt, [side*.102,.266,.133], [.058,.013,.014], angle)
+    stud(gaiter, gilt, [-side*.049,.265,.134], .012)
+    loft(gaiter, 0x45503b, [[.302,.119,.117],[.344,.148,.157,.012],[.368,.134,.151,.02,0,.53],
+      [.402,.158,.166,.012],[.451,.163,.17,.006],[.495,.147,.144],[.538,.102,.102]],16,.052)
+    loft(breeches, 0x45503b, [[.39,.099,.109],[.425,.148,.15],[.475,.157,.162,.006],
+      [.502,.148,.153,.002,0,.82],[.56,.159,.152],[.72,.138,.128],[.82,.098,.096]],16,.056)
+    loft(gaiter, hood, [[.311,.13,.133],[.321,.14,.143],[.352,.149,.154,.015],
       [.36,.138,.151,.019]], 14, .034)
-    loft(leg, piping, [[.315,.137,.14],[.324,.144,.146]], 14)
+    loft(gaiter, piping, [[.315,.137,.14],[.324,.144,.146]], 14)
 
     // A fold pinched at the inside of the elbow opens into slack linen
     // over the shoulder. The short diagonal creases die out on the back.
@@ -323,7 +336,7 @@ export function createRoomWorker(T, slot, room = {}) {
     fingers.castShadow=fingers.receiveShadow=true
     fingers.name=side<0?'Right hand':'Left hand'
     hand.add(fingers)
-    return {side,stagger,leg,upper,lower,hand,fingers,direction:v(0,0,1),
+    return {side,stagger,boot,shin,thigh,ankle:v(),knee:v(),hip:v(),upper,lower,hand,fingers,direction:v(0,0,1),
       shoulder:v(),elbow:v(),bend:v(),axis:v(),wrist:v()}
   })
 
@@ -521,6 +534,31 @@ export function createRoomWorker(T, slot, room = {}) {
     }
   }
   finishBatches()
+  const clamp01=n=>Math.min(1,Math.max(0,n))
+  const smooth = u => u * u * (3 - 2 * u)
+  // Bake a fold over each knee into the leather and its fittings. The
+  // waistband stays fixed. Only two blend weights change during a step.
+  for(const mesh of apron.children){
+    const g=mesh.geometry
+    g.morphAttributes.position=[]
+    g.morphAttributes.normal=[]
+    for(const {side} of limbs){
+      const p=g.attributes.position.clone()
+      for(let i=0;i<p.count;i++){
+        const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+        const front=smooth(clamp01((z+.018)/.19))
+        const across=.24+.76*smooth(clamp01(.5+side*x/.30))
+        const fold=front*across*clamp01((.838-y)/.29)
+        const hem=smooth(clamp01((.55-y)/.11))
+        p.setXYZ(i,x+.068*x*fold,y+.066*fold,z+(.202-.032*hem)*fold)
+      }
+      const folded=new T.BufferGeometry().setAttribute('position',p).setIndex(g.index)
+      folded.computeVertexNormals()
+      g.morphAttributes.position.push(p)
+      g.morphAttributes.normal.push(folded.attributes.normal)
+    }
+    mesh.updateMorphTargets()
+  }
   root.userData.dynamic = true
   root.rotation.y = [Math.atan2(-.51,.77), PI/2, PI/2, PI, -PI/2][slot]
   const [right, left] = limbs.map(limb => limb.hand)
@@ -552,13 +590,32 @@ export function createRoomWorker(T, slot, room = {}) {
   }
   const rig = {left, right, torso, head, rightEye, tool, root, grip, relax, flat}
   room.equip?.(slot, rig)
-  function segment(bone, a, b) {
+  function segment(bone, a, b, length=.35) {
     bone.position.copy(a)
     scratch.subVectors(b, a)
-    bone.scale.y = scratch.length() / .35
+    bone.scale.y = scratch.length() / length
     bone.quaternion.setFromUnitVectors(up, scratch.normalize())
   }
-  function reach(limb,kind) {
+  const handMidpoint=new T.Quaternion()
+  function blendHand(hand,side,step,travel) {
+    const from=hand.quaternion
+    const to=travelRotation.setFromEuler(travelAngles.set(.38*step,side*(.13+.08*step),.048*side))
+    // A grip can cross 180° relative to the swinging arm. Choose its
+    // quaternion sign against a fixed, slightly palm-up release pose
+    // (0,0,-side*.25,1), so changing the stride cannot reverse the arc.
+    const sign=from.w-side*.25*from.z<0?-1:1
+    if(travel===1||sign*from.dot(to)>=0){
+      from.slerp(to,travel)
+      return
+    }
+    // Three always takes the short path. Split the intended longer arc
+    // at its spherical midpoint to keep the angular speed continuous.
+    handMidpoint.set(to.x+sign*from.x,to.y+sign*from.y,
+      to.z+sign*from.z,to.w+sign*from.w).normalize()
+    if(travel<.5)from.slerp(handMidpoint,2*travel)
+    else from.copy(handMidpoint).slerp(to,2*travel-1)
+  }
+  function reach(limb,kind,travel,stride) {
     const {side, shoulder, hand, elbow, axis, bend, upper, lower, wrist, fingers, open, radius} = limb
     fingers.geometry=sculptHand(T,side,kind)
     fingers.material=kind===1?halfGlove:kind===2?portrait:matte
@@ -572,9 +629,9 @@ export function createRoomWorker(T, slot, room = {}) {
       axis.subVectors(target, shoulder)
       const armSpan = axis.length()
       axis.normalize()
-      bend.set(side*.82,-.68,-.91)
+      bend.set(side*(.82-.43*travel),-.68,-.91)
       bend.addScaledVector(axis, -bend.dot(axis)).normalize()
-      elbow.copy(shoulder).lerp(target,.5).addScaledVector(bend, Math.sqrt(Math.max(.002,.286**2 - armSpan**2/4)))
+      elbow.copy(shoulder).lerp(target,.5).addScaledVector(bend, Math.sqrt(Math.max(.002,(.286-.026*travel)**2 - armSpan**2/4)))
     }
     if(!open&&limb.direction.lengthSq()){
       // Roll the fist about the shaft so the heel of the palm points
@@ -589,13 +646,21 @@ export function createRoomWorker(T, slot, room = {}) {
       back.crossVectors(shaft,across)
       hand.quaternion.setFromRotationMatrix(frame.makeBasis(across,back,shaft))
     }
-    wrist.set(side*(radius+.019)*(1-open),.092,-.041+.029*open)
+    if(travel>0){
+      const step=side*stride
+      hand.position.lerp(scratch.set(side*(.50+.009*step),.689+.043*step**2-.016*step,
+        .094-.219*step),travel)
+      blendHand(hand,side,step,travel)
+      weights[0]+=travel*(.985-.015*step-weights[0])
+      for(let i=1;i<4;i++)weights[i]*=1-travel
+    }
+    const closed=(1-open)*(1-travel)
+    wrist.set(side*(radius+.019)*closed,.092,-.012-.029*closed)
       .applyQuaternion(hand.quaternion).add(hand.position)
     solve(wrist)
     segment(upper, shoulder, elbow)
     segment(lower, elbow, wrist)
   }
-  const smooth = u => u * u * (3 - 2 * u)
   function liftAt(t) {
     // A slower wind-up, accelerating stroke and short rebound. At .60 the
     // .175 m striking face lands exactly on top of the .06 m billet.
@@ -604,13 +669,13 @@ export function createRoomWorker(T, slot, room = {}) {
     if (p < .83) return 1 - ((p-.59)/.24)**2
     return .124*sin((p-.83)*PI/.17)
   }
-  function poseForge(t, working, waiting, moving, stride) {
+  function poseForge(t, working, waiting, moving) {
     const lift = slot === 0 && working ? liftAt(t) : 0
     const pump = working ? .18*sin(t*3) : 0
     const dip = working ? .15*sin(t*2) : .15
     let lean = [.307-.19*lift,.412-.51*pump,.427-.35*dip,.351,.352][slot]
     if (!working) lean = moving ? .09 : .17
-    torso.rotation.set(lean, slot === 2 && !moving ? -.24 : -.124*lift, .066*lift-.044*stride)
+    torso.rotation.set(lean, slot === 2 && !moving ? -.24 : -.124*lift, .066*lift)
     const glance = slot === 2 ? -.29+.057*sin(t*1.6) : .09*lift
     head.rotation.set(.135-.55*lean+.036*sin(t*2.5), waiting ? .22*sin(t*.78) : glance, .032*sin(t*1.8))
     tool.visible = hammer.visible = !moving
@@ -663,22 +728,95 @@ export function createRoomWorker(T, slot, room = {}) {
       }
     }
   }
-  function update(t, {waiting = false, moving = false, stridePhase = t*7, identity = slot,provider,lensHue} = {}) {
+  // Lock a stance foot to the route, even while the hips round a corner.
+  // Lifted feet interpolate between the two fixed footfalls. The pair are
+  // half a cycle apart with a brief interval of double support.
+  const firstStep=v(),nextStep=v(),footRoll=v()
+  function footprint(index,offset,side,route,point){
+    const lane=side*.178
+    if(!route){
+      point.set(lane,0,offset)
+      return 0
+    }
+    const step=route.foot(index)
+    const yaw=step.yaw-root.rotation.y
+    const dx=step.position[0]-root.position.x,dz=step.position[2]-root.position.z
+    const c=cos(root.rotation.y),s=sin(root.rotation.y)
+    point.set(dx*c-dz*s+lane*cos(yaw),step.position[1]-root.position.y,
+      dx*s+dz*c-lane*sin(yaw))
+    return yaw
+  }
+  function placeLeg(limb,phase,weight,route){
+    const {side,boot,shin,thigh,ankle,knee,hip,stagger,bend,axis}=limb
+    boot.position.set(side*.248,0,side*stagger)
+    let yaw=side*.19,pitch=0
+    if(weight>0){
+      const cycle=phase/(2*PI)-side*.25
+      const p=cycle-Math.floor(cycle)
+      const index=2*Math.floor(cycle)+(side>0?1:0)
+      const offset=(.25-p)*walkingCycle
+      let heading=footprint(index,offset,side,route,firstStep)
+      if(p>.56){
+        const swing=(p-.56)/.44
+        const blend=smooth(swing)
+        const heading2=footprint(index+2,offset+walkingCycle,side,route,nextStep)
+        const rise=nextStep.y-firstStep.y
+        firstStep.lerp(nextStep,blend)
+        firstStep.y+=(.105+.38*Math.abs(rise))*sin(PI*swing)**2
+        heading+=(heading2-heading)*blend
+      }
+      boot.position.lerp(firstStep,weight)
+      yaw+=(heading+side*.085-yaw)*weight
+      // Roll onto the sole from the heel, then lift the heel around
+      // the ball of the foot. The pivot itself stays on the floor.
+      pitch=weight*(.39*smooth(clamp01((p-.425)/.171))-.54*smooth(clamp01((p-.596)/.354))
+        -.15*(1-smooth(clamp01(p/.091))))
+      const pivot=pitch>0?.281:-.16
+      footRoll.set(0,pivot*sin(pitch),pivot*(1-cos(pitch))).applyAxisAngle(up,yaw)
+      boot.position.add(footRoll)
+    }
+    boot.rotation.set(pitch,yaw,0,'YXZ')
+    ankle.set(0,.174,0).applyQuaternion(boot.quaternion).add(boot.position)
+    hip.set(torso.position.x+side*.169,torso.position.y-.015,
+      side*.053*weight*sin(phase))
+    axis.subVectors(hip,ankle)
+    const span=axis.length()
+    axis.normalize()
+    bend.set(side*.12,0,1)
+    bend.addScaledVector(axis,-bend.dot(axis)).normalize()
+    // A soft knee at full extension avoids a pop on landing.
+    const slack=(.64+.023*weight)**2-span*span
+    const flex=.5*Math.sqrt(.5*(slack+Math.sqrt(slack*slack+.00036)))
+    knee.copy(ankle).lerp(hip,.47).addScaledVector(bend,flex)
+    segment(shin,ankle,knee,.296)
+    segment(thigh,knee,hip,.338)
+  }
+  const travelRotation=new T.Quaternion(),travelAngles=new T.Euler()
+  function blendRotation(bone,x,y,z,amount){
+    travelRotation.setFromEuler(travelAngles.set(x,y,z))
+    bone.quaternion.slerp(travelRotation,amount)
+  }
+  function update(t, {waiting = false, moving = false, stridePhase = t*4*PI/walkingCycle,
+    strideWeight=1,route,benchBlend=0,identity = slot,provider,lensHue} = {}) {
     dress(identity,provider,lensHue)
     animateFace(t,identity,moving)
-    const working = !waiting && !moving
-    const stride = moving ? sin(stridePhase) : 0
-    const breath = sin(t*2+slot)*.009
-    torso.position.set(.032*stride,hipHeight+breath+.036*Math.abs(stride),0)
+    const amplitude=moving?strideWeight:0
+    const travel=moving?1-benchBlend:0
+    const working=!waiting&&travel<1
+    const stride=amplitude*sin(stridePhase-.12)
+    const support=-cos(stridePhase-.16)*amplitude
+    const bounce=amplitude*(.021*cos(2*stridePhase-.32)-.009)
+    const breath=sin(t*2+slot)*.009
+    torso.position.set(.042*support,hipHeight+breath+bounce,0)
     head.position.set(0,neckHeight,.076)
-    apron.position.y = .023*Math.abs(stride)
-    apron.rotation.y = .133*stride
+    apron.position.set(.032*support,bounce+.012*amplitude,0)
+    apron.rotation.set(.036*amplitude,-.104*stride,.023*support)
     relax()
     if (room.pose) {
       // The room owns the grips and gaze. The common skeleton solves elbows
       // after posing so tools stay in the hands throughout the work cycle.
-      tool.visible = working
-      torso.rotation.set(moving ? .09 : .17, 0, -.044*stride)
+      tool.visible = working&&!moving
+      torso.rotation.set(.17,0,0)
       head.rotation.set(.045+.036*sin(t*2.5), waiting ? .22*sin(t*.78) : 0, .032*sin(t*1.8))
       for (const {side, hand} of limbs) {
         if (working) hand.position.set(side*.23,1.03,.62)
@@ -687,22 +825,20 @@ export function createRoomWorker(T, slot, room = {}) {
       }
       if (working) room.pose(slot,t,rig)
       else room.rest?.(slot,t,rig)
-    } else poseForge(t, working, waiting, moving, stride)
-    // Counter the forward lean at the neck. Upward gazes through the
-    // Observatory eyepiece and Skyport spyglass keep their exact angle.
+    } else poseForge(t,working,waiting,travel===1)
     head.rotation.x-=.49*Math.max(0,torso.rotation.x+head.rotation.x-.056)
-    for (const limb of limbs) {
-      const {side, stagger, leg, hand} = limb
-      const step = side*stride
-      leg.position.set(side*(moving ? .196 : .248),moving ? Math.max(0,side*cos(stridePhase))*.131 : 0,
-        moving ? step*.285 : side*stagger)
-      if (moving) {
-        // Fingers loosen on the forward swing and curl slightly on return.
-        relax(hand,.985-.015*step)
-        hand.position.set(side*.507,.758+.075*step,.087-step*.205)
-        hand.rotation.set(.35*step,.09*side,.054*side)
-      }
-      reach(limb,Math.abs(identity)%3)
+    if(moving){
+      tool.visible=hammer.visible=false
+      // Hips lead the stride, shoulders counter-rotate, gaze stays level.
+      blendRotation(torso,.055+.043*amplitude,.112*stride,.048*support,travel)
+      blendRotation(head,-.031-.018*amplitude*cos(2*stridePhase),-.082*stride,-.034*support,travel)
+      head.position.lerp(scratch.set(0,neckHeight-bounce*.41,.076),travel)
+    }
+    for (const [i,limb] of limbs.entries()) {
+      placeLeg(limb,stridePhase,amplitude,route)
+      const fold=amplitude*clamp01((limb.knee.z-.045)/.24)
+      for(const mesh of apron.children)mesh.morphTargetInfluences[i]=fold
+      reach(limb,Math.abs(identity)%3,travel,stride)
     }
   }
   update(0)

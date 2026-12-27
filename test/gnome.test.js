@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from '../web/three.module.min.js'
-import {createRoomWorker} from '../web/forge-workers.js'
+import {createRoomWorker,walkingCycle} from '../web/forge-workers.js'
+import {stationPath} from '../web/tower-routes.js'
 
 function pose(worker,t,state){
  worker.update(t,state)
@@ -41,6 +42,115 @@ test('all five gnomes have valid geometry and fit the walkway without their benc
    assert.ok(Math.abs(bounds.min.y)<.08,'a boot stays at floor level')
    assert.ok(bounds.max.y>1.5&&bounds.max.y<2.55,'head and cap fit the passage')
    for(const axis of ['x','z'])assert.ok(bounds.min[axis]>-1&&bounds.max[axis]<1,'compact stride')
+  }
+ }
+})
+
+test('a planted boot stays in world space on a bend, an incline and a scaled bridge',()=>{
+ const worker=createRoomWorker(T,0,{pose(){}})
+ const {root}=worker
+ const bend=stationPath([[0,0,0],[0,0,2.35],[2.4,0,2.35]])
+ const climb=stationPath([[0,0,0],[0,1.8,4.2]])
+ for(const path of [bend,climb,null])for(const outbound of [false,true]){
+  const sign=outbound?-1:1
+  const boot=root.getObjectByName(outbound?'Right boot':'Left boot')
+  const scale=path?1:.81
+  root.scale.setScalar(scale)
+  let planted
+  for(const p of [.11,.17,.24,.30,.36,.42]){
+   // Use opposite lead feet on the way back through the same corner.
+   const progress=outbound?4.5-2*p:2.5+2*p
+   const distance=progress*(path?path.length/Math.round(2*path.length/walkingCycle):walkingCycle/2)
+   const gait=path?.gait(distance,outbound,0)
+   root.position.set(...(gait?.position??[distance*scale,0,0]))
+   root.rotation.y=gait?.yaw??sign*Math.PI/2
+   worker.update(p,{moving:true,...gait,stridePhase:gait?.stridePhase??sign*progress*Math.PI})
+   const sole=boot.localToWorld(new T.Vector3(0,0,.15))
+   planted??=sole
+   assert.ok(sole.distanceTo(planted)<1e-6,'no slip or pivot while the sole is flat')
+  }
+ }
+})
+
+test('boots land on each stair even while the body moves between levels',()=>{
+ const worker=createRoomWorker(T,0)
+ const stairs=Array.from({length:12},(_,i)=>[0,i*.164,i*.335])
+ const path=stationPath(stairs),run=path.length/(stairs.length-1)
+ for(const outbound of [false,true])for(let i=2;i<10;i++){
+  const boot=worker.root.getObjectByName(i%2?'Left boot':'Right boot')
+  for(const offset of [-.21,0,.21]){
+   const gait=path.gait((i+offset)*run,outbound,outbound?Math.PI:0)
+   worker.root.position.set(...gait.position)
+   worker.root.rotation.y=gait.yaw
+   worker.update(i,{moving:true,...gait})
+   const foot=boot.getWorldPosition(new T.Vector3())
+   assert.ok(Math.abs(foot.y-stairs[i][1])<1e-6,'fixed on the tread')
+   assert.ok(Math.abs(foot.z-stairs[i][2])<1e-6,'one step per riser')
+  }
+ }
+})
+
+test('a reversal on the last bend keeps the swinging boot on the same turn',()=>{
+ const worker=createRoomWorker(T,0)
+ const path=stationPath([[0,0,0],[0,0,2],[.4,0,2.25]])
+ const boot=worker.root.getObjectByName('Right boot')
+ let previous
+ for(let i=0;i<=50;i++){
+  const gait=path.gait(path.length-.75,false,.8,Math.PI*(1-i/50))
+  worker.root.position.set(...gait.position)
+  worker.root.rotation.y=gait.yaw
+  worker.update(i/120,{moving:true,...gait})
+  const rotation=boot.getWorldQuaternion(new T.Quaternion())
+  if(previous)assert.ok(previous.angleTo(rotation)<.22,'no half-turn as the relative heading crosses pi')
+  previous=rotation
+ }
+})
+
+test('walking rolls from heel to toe with continuous knee motion and floor contact',()=>{
+ const worker=createRoomWorker(T,0)
+ const {root}=worker
+ const boots=['Left boot','Right boot'].map(name=>root.getObjectByName(name))
+ const knee=root.getObjectByName('Left thigh').position
+ const last=knee.clone()
+ let highest=0,lowest=1
+ for(let i=0;i<=240;i++){
+  worker.update(i/360,{moving:true,stridePhase:2*Math.PI*i/240})
+  if(i)assert.ok(knee.distanceTo(last)<.02,'no knee jump, including at toe-off and heel strike')
+  last.copy(knee)
+  const soles=boots.map(boot=>Math.min(...[-.16,.281].map(z=>boot.localToWorld(new T.Vector3(0,0,z)).y)))
+  assert.ok(Math.abs(Math.min(...soles))<1e-6,'at least one contact and no floor penetration')
+  highest=Math.max(highest,soles[0])
+  lowest=Math.min(lowest,knee.y)
+ }
+ assert.ok(highest>.09,'swinging boot clears the ground')
+ assert.ok(lowest<.46,'knee extends on push-off')
+})
+
+test('the last step blends into the bench pose with the same knees and hands',()=>{
+ for(const slot of [0,1,2,3,4]){
+  const worker=createRoomWorker(T,slot)
+  const joints=['Left thigh','Right thigh','Left hand','Right hand','Gnome portrait']
+  function transforms(state){
+   pose(worker,.28,state)
+   return joints.flatMap(name=>worker.root.getObjectByName(name).matrixWorld.toArray())
+  }
+  const settled=transforms({moving:true,stridePhase:3.4,strideWeight:0,benchBlend:1})
+  const working=transforms({})
+  assert.ok(working.every((n,i)=>Math.abs(n-settled[i])<1e-6),'no snap at station '+slot)
+ }
+})
+
+test('a grip opposite the swinging hand keeps the same wrist rotation arc',()=>{
+ let rig
+ const worker=createRoomWorker(T,2,{equip:(_,r)=>{rig=r}})
+ // A pair of quenching tongs can point almost exactly opposite the
+ // resting palm. Vary the lead foot while keeping the same grip.
+ for(const t of [.36,1.35,11.76]){
+  const previous=new T.Quaternion()
+  for(let i=0;i<=120;i++){
+   worker.update(t,{moving:true,benchBlend:.46,strideWeight:.7,stridePhase:2*Math.PI*i/120})
+   if(i)assert.ok(previous.angleTo(rig.right.quaternion)<.09,'no flip at the half-turn')
+   previous.copy(rig.right.quaternion)
   }
  }
 })

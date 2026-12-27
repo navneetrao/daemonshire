@@ -78,14 +78,15 @@ export function buildForge(kit){
  const impact=lightHall(T,scene)
  buildHall(kit)
  const furnace=buildHearth(kit),stations=buildStations(kit),dust=atmosphere(kit)
- // Walk the middle of each tread in the spiral, then through the actual
- // opening in the balustrade. The west aisle splits at the ingot bench.
+ // Extend the last wedge into a landing under the turn to the west aisle.
+ kit.box(scene,kit.mat.stone,-7.59,-.201,3.85,.73,.16,1.1,.008)
+ // Leave toe room before each riser. The tread bevel adds 12 mm on top.
  const spiral=[]
  for(let step=37;step>=0;step--){
-   const a=Math.PI*.91-step*.22-.107
-   spiral.push([-5.72+1.53*Math.cos(a),-.13-step*.164,4.67-1.53*Math.sin(a)])
+   const a=Math.PI*.91-step*.22-(step ? .17 : .107),r=step?1.53:1.74
+   spiral.push([-5.72+r*Math.cos(a),-.118-step*.164,4.67-r*Math.sin(a)])
  }
- spiral.push([-7.61,-.13,3.69],[-7.63,0,3.37],[-7.63,0,2.73],[-7.56,0,2.26])
+ spiral.push([-7.49,-.118,3.675],[-7.6,0,3.16],[-7.63,0,2.73],[-7.56,0,2.26])
  const aisle=[...spiral,[-7.38,0,2.024],[-7.06,0,1.93],[-6.37,0,1.881],[-5.54,0,1.849]]
  const crossing=[...aisle,[-4.67,0,1.672],[-3.84,0,1.369],[-2.73,0,.581],[-2.04,0,.088]]
  const routes=[

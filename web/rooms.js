@@ -2,7 +2,7 @@ import * as T from './three.module.min.js'
 import {stationPath,createRoomTraffic} from './tower-routes.js'
 import {createRoomEffects} from './tower-effects.js'
 import {forgeKit,batchForge,surfaceNormals} from './forge-kit.js'
-import {createRoomWorker} from './forge-workers.js'
+import {createRoomWorker,walkingCycle} from './forge-workers.js'
 import {buildForge} from './forge.js'
 import {buildObservatory} from './observatory.js'
 import {buildSkyport} from './skyport.js'
@@ -161,6 +161,9 @@ export function createRoomRenderer(lensColor=()=>undefined){
      worker.shadow=kit.shadow(0,0,0,1.55,1.13)
      return worker
    }
+   // Warm the first rig during room loading, before the first entrance.
+   crew[0]=createWorker(0)
+   crew[0].root.visible=crew[0].shadow.visible=false
    const temp=new T.Vector3()
    function project(x,y,z,w,h){
      temp.set(x,y,z).project(camera)
@@ -182,11 +185,12 @@ export function createRoomRenderer(lensColor=()=>undefined){
      if(context.isContextLost())return null
      const [yaw,tilt]=angles
      const cache=output?opening:main
+     const walking=occupants.some(actor=>actor.moving)
      const cast=occupants.map(p=>[p.slot,appearance(p.e),!!p.e.waiting,!!p.e.offDuty,p.moving,p.outbound]).join(':')
      const key=[revision,width,height,yaw,tilt,zoom,panX,panY,output?.width,cast,effects.revision].join(':')
      const elapsed=t-cache.time
      if((output||lastScene===scene)&&cache.key===key&&elapsed>=0&&
-       (elapsed<1/48||output&&!refresh&&elapsed<.21)){
+       (elapsed===0||!walking&&(elapsed<1/48||output&&!refresh&&elapsed<.21))){
        for(const point of cache.points)point.e=occupants.find(p=>p.slot===point.slot).e
        return cache.points
      }
@@ -221,19 +225,20 @@ export function createRoomRenderer(lensColor=()=>undefined){
        const worker=crew[i]??=createWorker(i)
        worker.root.visible=worker.shadow.visible=!!actor
        if(!actor)continue
-       const {e,moving,distance,outbound}=actor
+       const {e,moving,distance,outbound,turn=0}=actor
        active[i]=!moving&&!e.waiting&&!e.offDuty
+       let gait
        if(moving){
-         const pose=paths[index][i].sample(distance,outbound,worker.facing)
-         worker.root.position.set(...pose.position)
-         worker.root.rotation.y=pose.yaw
+         gait=paths[index][i].gait(distance,outbound,worker.facing,turn)
+         worker.root.position.set(...gait.position)
+         worker.root.rotation.y=gait.yaw
        }else{
          worker.root.position.copy(worker.home)
          worker.root.rotation.y=worker.facing
        }
        worker.shadow.position.copy(worker.root.position)
        worker.shadow.position.y+=.012
-       worker.update(t,{moving,...outfit(e),waiting:e.waiting||e.offDuty,stridePhase:distance*(outbound?-4.6:4.6)})
+       worker.update(t,{moving,...outfit(e),waiting:e.waiting||e.offDuty,...gait})
        const {x,y,z}=worker.root.position
        if(y<-.85)continue
        const [left,bottom,depth]=project(x,y,z,width,height)
@@ -283,7 +288,7 @@ export function createRoomRenderer(lensColor=()=>undefined){
    const walkers=[]
    function walkBridge(crossings,t,layout,points){
      for(const worker of walkers)worker.root.visible=worker.shade.visible=false
-     for(const [i,{x,direction,lower,e}] of crossings.entries()){
+     for(const [i,{x,direction,lower,e,turn=0}] of crossings.entries()){
        if(!walkers[i]){
          const worker=createRoomWorker(T,0,{...costume,pose(){}})
          worker.root.scale.setScalar(.81)
@@ -293,12 +298,14 @@ export function createRoomRenderer(lensColor=()=>undefined){
          shell.add(worker.root,worker.shade)
          walkers.push(worker)
        }
-       const worker=walkers[i],z=direction===1?-.52:-1.22,y=lower?lowerFloor+.002:.397
+       const worker=walkers[i],forward=direction*cos(turn)
+       const z=-.87+.35*forward,y=lower?lowerFloor+.002:.397
        worker.root.visible=worker.shade.visible=true
        worker.root.position.set(x,y,z)
        worker.shade.position.set(x,y+.016,z)
-       worker.root.rotation.y=direction*PI/2
-       worker.update(t,{moving:true,stridePhase:x*direction*5.68,...outfit(e)})
+       worker.root.rotation.y=direction*PI/2+turn
+       worker.update(t,{moving:true,strideWeight:Math.abs(forward),
+         stridePhase:x*Math.sign(forward)*2*PI/(walkingCycle*worker.root.scale.z),...outfit(e)})
        const [u,v]=layout.project(x,y,z)
        const [,head]=layout.project(x,y+worker.height*worker.root.scale.y,z)
        points.push({inside:-1,moving:true,e,x:u,y:v,s:v-head})
@@ -327,7 +334,8 @@ export function createRoomRenderer(lensColor=()=>undefined){
      const key=[revision,width,height,...angles,zoom,panX,panY,travel?.room,travel?.fraction,
        ...interiors.map(room=>room.effects.revision),...crossings.map(p=>[appearance(p.e),p.x,p.direction,p.lower]),
        ...occupants.flatMap((list,n)=>list.map(p=>[n,p.slot,appearance(p.e),!!p.e.waiting,!!p.e.offDuty,p.moving,p.outbound]))].join(':')
-     if(lastScene===shell&&previous===key&&t>=last&&t-last<1/64){
+     const walking=occupants.some(list=>list.some(actor=>actor.moving))
+     if(lastScene===shell&&previous===key&&t>=last&&(t===last||!walking&&t-last<1/64)){
        for(const p of points)if(p.inside>=0)p.e=occupants[p.inside].find(a=>a.slot===p.slot).e
        return {points,layout}
      }
@@ -350,7 +358,7 @@ export function createRoomRenderer(lensColor=()=>undefined){
        target.setSize(bufferWidth,Math.round(bufferWidth*9/16))
        const crew=interiors[n].draw({
          width:roomWidth,height:roomHeight,angles,zoom:1,panX:0,panY:0,t,occupants:occupants[n]
-       },target,approaching||n%2===phase)
+       },target,approaching||(walking?n===phase:n%2===phase%2))
        if(!crew)return null
        for(const p of crew){
          const u=p.x/roomWidth,v=p.y/roomHeight
@@ -360,7 +368,9 @@ export function createRoomRenderer(lensColor=()=>undefined){
        }
      }
      walkBridge(crossings,t,layout,points)
-     phase=1-phase
+     // Walkers refresh on every animation frame. Spread the remaining
+     // stationary interiors over four frames while a route is active.
+     phase=(phase+1)%openings.length
      frameSky(vista,westSky,width/height,(angles[0]+.24)*.95,(angles[1]-.49)*1.16,1,0,0)
      tick(t)
      renderer.toneMappingExposure=1
