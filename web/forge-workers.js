@@ -28,7 +28,7 @@ function weathering(T) {
 
 // The local origin is between the boots. +Z points at the workstation.
 // Each rigid part owns one indexed mesh per finish, including small details.
-export function createForgeWorker(T, slot) {
+export function createRoomWorker(T, slot, room = {}) {
   const { sin, cos, PI } = Math
   const v = (...args) => new T.Vector3(...args)
   const up = v(0, 1, 0)
@@ -290,42 +290,47 @@ export function createForgeWorker(T, slot) {
       if (Math.abs(i) === 2) box(tool, hot, [x+.452*sin(a),y,z+.452*cos(a)-.37], [.065,.054,.065], a)
     }
   }
-  if (slot === 0) {
-    // The handle axis passes through the centre of the right glove.
-    bar(hammer, edging, [0,0,-.145], [0,0,haft+.12], .034)
-    bar(hammer, dark, [0,0,-.129], [0,0,.141], .04)
-    for (const z of [-.134,.135,haft-.151]) bar(hammer, brass, [0,0,z], [0,0,z+.023], .044)
-    loft(hammer, iron, [[-.165,.103,.11,haft],[-.128,.106,.112,haft],[-.086,.082,.092,haft],
-      [-.054,.091,.11,haft],[.067,.09,.115,haft],[.119,.077,.087,haft],[.15,.06,.067,haft]], 8)
-    loft(hammer, steel, [[-.175,.093,.103,haft],[-.166,.111,.118,haft],[-.141,.107,.113,haft]], 8)
-    bar(hammer, brass, [-.093,0,haft], [.093,0,haft], .03)
-    gearSegment(0,.88,strikeZ)
-    for (const s of [-1, 1]) {
-      bar(tool, iron, [.496,1.065+s*.043,.415], [.192,.915,.802], .017)
-      bar(tool, steel, [.192,.915,.802], [.122,.88-s*.044,strikeZ], .014)
+  if (!room.pose) equipSmith()
+  function equipSmith() {
+    if (slot === 0) {
+      // The handle axis passes through the centre of the right glove.
+      bar(hammer, edging, [0,0,-.145], [0,0,haft+.12], .034)
+      bar(hammer, dark, [0,0,-.129], [0,0,.141], .04)
+      for (const z of [-.134,.135,haft-.151]) bar(hammer, brass, [0,0,z], [0,0,z+.023], .044)
+      loft(hammer, iron, [[-.165,.103,.11,haft],[-.128,.106,.112,haft],[-.086,.082,.092,haft],
+        [-.054,.091,.11,haft],[.067,.09,.115,haft],[.119,.077,.087,haft],[.15,.06,.067,haft]], 8)
+      loft(hammer, steel, [[-.175,.093,.103,haft],[-.166,.111,.118,haft],[-.141,.107,.113,haft]], 8)
+      bar(hammer, brass, [-.093,0,haft], [.093,0,haft], .03)
+      gearSegment(0,.88,strikeZ)
+      for (const s of [-1, 1]) {
+        bar(tool, iron, [.496,1.065+s*.043,.415], [.192,.915,.802], .017)
+        bar(tool, steel, [.192,.915,.802], [.122,.88-s*.044,strikeZ], .014)
+      }
+      bar(tool, brass, [.166,.915,.778], [.214,.915,.826], .03)
+    } else if (slot === 2) {
+      gearSegment(0,.69,1.2)
+      for (const s of [-1, 1]) {
+        bar(tool, iron, [s*.196,1.081,.47], [0,.775,1.047], .024)
+        bar(tool, steel, [0,.775,1.047], [-s*.089,.693,1.193], .019)
+        bar(tool, dark, [s*.196,1.081,.47], [s*.128,.974,.67], .032)
+      }
+      bar(tool, brass, [0,.739,1.047], [0,.812,1.047], .036)
+    } else if (slot === 3) {
+      // A two-handled file rides across the gear already on the back bench.
+      bar(tool, edging, [-.279,1.105,.607], [.31,1.105,.71], .029)
+      box(tool, steel, [.069,1.08,.672], [.292,.043,.08], -.173)
+      for (let j = 0; j < 10; j++) box(tool, iron, [-.055+j*.027,1.102,.65+j*.0047], [.007,.005,.077], .17)
+    } else if (slot === 4) {
+      box(tool, brass, [0,.923,.751], [.216,.132,.576])
+      for (const s of [-1, 1]) bar(tool, steel, [s*.107,.88,.52], [s*.107,.88,.967], .009)
     }
-    bar(tool, brass, [.166,.915,.778], [.214,.915,.826], .03)
-  } else if (slot === 2) {
-    gearSegment(0,.69,1.2)
-    for (const s of [-1, 1]) {
-      bar(tool, iron, [s*.196,1.081,.47], [0,.775,1.047], .024)
-      bar(tool, steel, [0,.775,1.047], [-s*.089,.693,1.193], .019)
-      bar(tool, dark, [s*.196,1.081,.47], [s*.128,.974,.67], .032)
-    }
-    bar(tool, brass, [0,.739,1.047], [0,.812,1.047], .036)
-  } else if (slot === 3) {
-    // A two-handled file rides across the gear already on the back bench.
-    bar(tool, edging, [-.279,1.105,.607], [.31,1.105,.71], .029)
-    box(tool, steel, [.069,1.08,.672], [.292,.043,.08], -.173)
-    for (let j = 0; j < 10; j++) box(tool, iron, [-.055+j*.027,1.102,.65+j*.0047], [.007,.005,.077], .17)
-  } else if (slot === 4) {
-    box(tool, brass, [0,.923,.751], [.216,.132,.576])
-    for (const s of [-1, 1]) bar(tool, steel, [s*.107,.88,.52], [s*.107,.88,.967], .009)
   }
   finishBatches()
   root.userData.dynamic = true
   root.rotation.y = [Math.atan2(-.51,.77), PI/2, PI/2, PI, -PI/2][slot]
   const [right, left] = limbs.map(limb => limb.hand)
+  const rig = {left, right, torso, head, tool, root}
+  room.equip?.(slot, rig)
   function segment(bone, a, b) {
     bone.position.copy(a)
     scratch.subVectors(b, a)
@@ -353,22 +358,15 @@ export function createForgeWorker(T, slot) {
     if (p < .83) return 1 - ((p-.59)/.24)**2
     return .124*sin((p-.83)*PI/.17)
   }
-  function update(t, {waiting = false, moving = false} = {}) {
-    const working = !waiting && !moving
+  function poseForge(t, working, waiting, moving, stride) {
     const lift = slot === 0 && working ? liftAt(t) : 0
-    const stride = moving ? sin(t*7) : 0
-    const breath = sin(t*2+slot)*.009
     const pump = working ? .18*sin(t*3) : 0
     const dip = working ? .15*sin(t*2) : .15
     let lean = [.307-.19*lift,.412-.51*pump,.427-.35*dip,.351,.352][slot]
     if (!working) lean = moving ? .09 : .17
-    torso.position.set(.032*stride,.823+breath+.036*Math.abs(stride),0)
     torso.rotation.set(lean, slot === 2 && !moving ? -.24 : -.124*lift, .066*lift-.044*stride)
-    head.position.set(0,.707,.076)
     const glance = slot === 2 ? -.29+.057*sin(t*1.6) : .09*lift
     head.rotation.set(.135-.55*lean+.036*sin(t*2.5), waiting ? .22*sin(t*.78) : glance, .032*sin(t*1.8))
-    apron.position.y = .023*Math.abs(stride)
-    apron.rotation.y = .133*stride
     tool.visible = hammer.visible = !moving
     if (slot === 0) {
       hammer.position.set(-.34-.152*lift, 1.085+.466*lift, .53-.221*lift)
@@ -409,6 +407,28 @@ export function createForgeWorker(T, slot) {
         hand.rotation.set(.08,0,0)
       }
     }
+  }
+  function update(t, {waiting = false, moving = false} = {}) {
+    const working = !waiting && !moving
+    const stride = moving ? sin(t*7) : 0
+    const breath = sin(t*2+slot)*.009
+    torso.position.set(.032*stride,.823+breath+.036*Math.abs(stride),0)
+    head.position.set(0,.707,.076)
+    apron.position.y = .023*Math.abs(stride)
+    apron.rotation.y = .133*stride
+    if (room.pose) {
+      // The room owns the grips and gaze. The common skeleton solves elbows
+      // after posing so tools stay in the hands throughout the work cycle.
+      tool.visible = working
+      torso.rotation.set(moving ? .09 : .17, 0, -.044*stride)
+      head.rotation.set(.045+.036*sin(t*2.5), waiting ? .22*sin(t*.78) : 0, .032*sin(t*1.8))
+      for (const {side, hand} of limbs) {
+        if (working) hand.position.set(side*.23,1.03,.62)
+        else hand.position.set(side*.252,.922,.209)
+        hand.rotation.set(0,0,0)
+      }
+      if (working) room.pose(slot,t,rig)
+    } else poseForge(t, working, waiting, moving, stride)
     for (const limb of limbs) {
       const {side, stagger, leg, hand} = limb
       const step = side*stride

@@ -5,14 +5,14 @@ import {makeHandler} from '../server.js'
 import * as T from '../web/three.module.min.js'
 import {forgeKit,batchForge} from '../web/forge-kit.js'
 import {buildStations} from '../web/forge-stations.js'
-import {createForgeWorker} from '../web/forge-workers.js'
+import {createRoomWorker} from '../web/forge-workers.js'
 
 const engine='three.module.min.js'
-const modules=[engine,'forge.js','forge-kit.js','forge-hall.js','forge-hearth.js','forge-stations.js','forge-workers.js']
-const textures=['forge-floor.jpg','forge-stone.jpg','forge-metal.jpg','forge-vista.jpg']
+const modules=[engine,'rooms.js','observatory.js','skyport.js','alchemy.js','forge.js','forge-kit.js','forge-hall.js','forge-hearth.js','forge-stations.js','forge-workers.js']
+const textures=['room-night.jpg','room-sunset.jpg','room-wood.jpg','forge-floor.jpg','forge-stone.jpg','forge-metal.jpg','forge-vista.jpg']
 const asset=name=>readFileSync(new URL('../web/'+name,import.meta.url))
 
-test('the local Forge serves its modules and textures with browser-compatible MIME types',async()=>{
+test('the local tower serves all room modules and textures with browser-compatible MIME types',async()=>{
  const handler=makeHandler(4173)
  for(const name of [...modules,...textures]){
   let status,type,body
@@ -27,7 +27,7 @@ test('the local Forge serves its modules and textures with browser-compatible MI
  }
 })
 
-test('the standalone lazy Forge module contains the local Three.js engine and all four textures',()=>{
+test('the standalone lazy room module loads with the local Three.js engine and all textures',async()=>{
  // Search the HTML as bytes to avoid expanding every embedded painting to UTF-16.
  const page=readFileSync(new URL('../daemonshire.html',import.meta.url))
  const prefix="import('data:text/javascript;base64,"
@@ -35,10 +35,12 @@ test('the standalone lazy Forge module contains the local Three.js engine and al
  assert.notEqual(start,-1,'expected a lazy module import')
  const end=page.indexOf("')",start+prefix.length)
  assert.ok(end>start)
- const forge=Buffer.from(page.toString('ascii',start+prefix.length,end),'base64')
- assert.ok(forge.includes('export async function createForge'))
- assert.ok(forge.includes('data:text/javascript;base64,'+asset(engine).toString('base64')),engine)
- for(const name of textures)assert.ok(forge.includes('data:image/jpeg;base64,'+asset(name).toString('base64')),name)
+ const rooms=Buffer.from(page.toString('ascii',start+prefix.length,end),'base64')
+ assert.ok(rooms.includes('export function createRoomRenderer'))
+ assert.ok(rooms.includes('data:text/javascript;base64,'+asset(engine).toString('base64')),engine)
+ const bundle=await import(page.toString('ascii',start+"import('".length,end))
+ assert.equal(typeof bundle.createRoomRenderer,'function')
+ for(const name of textures)assert.ok(rooms.includes('data:image/jpeg;base64,'+asset(name).toString('base64')),name)
 })
 
 test('the smith and quencher reach the batched workstations and stop producing effects when idle',()=>{
@@ -67,7 +69,7 @@ test('the smith and quencher reach the batched workstations and stop producing e
   })
   return bounds
  }
- const smith=createForgeWorker(T,0),quencher=createForgeWorker(T,2)
+ const smith=createRoomWorker(T,0),quencher=createRoomWorker(T,2)
  smith.root.position.set(.15,0,.12)
  quencher.root.position.set(4.05,0,2.65)
  kit.quenchBay.add(quencher.root)

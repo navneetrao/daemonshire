@@ -19,17 +19,20 @@ Use **+** and **−** or scroll over the tower to zoom up to 300%. Drag to pan w
 
 At 100%, drag to turn or tilt the tower. Click the background of a room to focus on it. Click again or press Escape to return to the overview. The view menu switches between **3D Tower** and **2D Tower**. Selecting a view keeps the current replay position and journal. A focused room only shows the workers inside it. The four honors remain available under Report.
 
-The cutaway wraps the original artwork around angled side walls, with recessed passages and raised platforms. Try turning the Skyport to see the airship move against the distant city. The telescope, airship, clock and glass vessel use layers of the original paintings at different depths. The camera has a limited range so these layers and the painted characters stay in view. Camera transitions respect the system setting for reduced motion.
+The tower overview wraps the original artwork around angled walls with recessed passages and raised platforms. Its camera transitions respect the system setting for reduced motion. The 2D view retains the original paintings.
 
-The 3D rooms use stone slab and timber floors, a masonry foundation, hanging lanterns and solid furniture. Turn or tilt the tower to see the sides of the worktables, cargo chests, barrels and anvil, and the shadows falling across the floor. The 2D view retains the original paintings.
+### Inside the four rooms
 
-### Inside the Forge
+Click a room in **3D Tower** to enter its Three.js interior. Each room loads on first entry and has five workstations. The local server and standalone file include the engine and artwork. Browsers without WebGL 2 use the painted cutaway.
 
-In **3D Tower**, click the furnace in the lower-left room to enter the Forge. A WebGL 2 browser loads the Three.js workshop on first entry. The tower overview, 2D view and browsers without WebGL 2 use the painted Forge. Both the local server and the standalone file include Three.js and the artwork.
+| Room | What to look for | Live on the local server | Full-window Demo |
+| --- | --- | --- | --- |
+| Observatory | Brass telescope, rotating orrery and star charts | `#observatory` | `#observatory-demo` |
+| Skyport | Moored airship, rigging, capstan and cargo crane | `#skyport` | `#skyport-demo` |
+| Forge | Hearth, anvil, bellows and quenching trough | `#forge` | `#forge-demo` |
+| Alchemy Lab | Glowing retort, mixing cauldron and distillation bench | `#alchemy` | `#alchemy-demo` |
 
-The workshop has five stations for the smith, bellows operator, quench worker, gear finisher and ingot handler. Each occupied station represents one session. Live can have an empty Forge. Hover over a worker for details or click to open its journal. Press **F** for full view, where captions appear on hover. Drag to turn, scroll to zoom, drag while zoomed to pan and use Shift-drag to turn while zoomed. Press **0** to fit the room. Click an empty area to return to the tower.
-
-To enter directly, open the local server address with `#forge` appended. Use `#forge-demo` for a full-window preview with three workers from the scripted replay. Opening the local server without a fragment still starts in Live.
+Append a fragment from the table to the local server address before opening it. Without a fragment the server starts in Live. In Live, rooms can be empty. Each worker represents a session. Hover for details or click to inspect the journal. In full-window view, captions appear on hover. Click an empty area to return to the tower.
 
 ## Adaptive towers
 

@@ -13,27 +13,13 @@ export function forgeKit(T,scene,textures){
    iron:finish(0x474247,.54,.71),steel:finish(0x96979b,.39,.77),
    copper:finish(0xb06b44,.46,.7),gold:finish(0xfcc566,.33,.75),
    brass:finish(0xd39747,.42,.72),black:finish(0x1d1818,.88,.05),
-   wood:finish(0x80502d,.76,.06,rock,.012),
+   wood:textures.wood?finish(0xf5dcbd,.72,.035,textures.wood,.014):finish(0x80502d,.76,.06,rock,.012),
    floor:finish(0xa4a7b5,.53,.07,floor,.068)
  }
  // Break up the gloss, preserving the deeper pits between worn flagstones.
  mat.floor.roughnessMap=floor.clone()
  mat.floor.roughnessMap.colorSpace=T.NoColorSpace
  mat.floor.roughness=1
- // Water darkens the stone and collects in low spots beside the trough.
- mat.floor.onBeforeCompile=shader=>{
-   shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
-     #include <roughnessmap_fragment>
-     vec2 uvFloor=vRoughnessMapUv;
-     vec2 delta=vec2(uvFloor.x,-uvFloor.y)*5.5-vec2(4.4,3.0);
-     vec2 basin=mat2(.87,-.5,.5,.87)*delta;
-     float pools=texture2D(roughnessMap,uvFloor*.67).g;
-     float wet=(1.-smoothstep(.6,2.3,length(basin*vec2(1.,.52))))*
-            smoothstep(.31,.45,pools+.065*sin(uvFloor.y*88.));
-     roughnessFactor=mix(clamp(roughnessFactor,.26,.69),.145,wet);
-     diffuseColor.rgb*=1.-.33*wet;
-   `)
- }
  const wear=textures.metal.clone()
  wear.colorSpace=T.NoColorSpace
  for(const m of [mat.iron,mat.steel,mat.gold,mat.brass,mat.copper]){
