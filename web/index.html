@@ -12,22 +12,42 @@
 <button id="reportBtn">Report</button>
 <div id="modes" role="group" aria-label="Session mode"><button id="liveMode" aria-pressed="false">Live</button><button id="historyMode" aria-pressed="false">History</button><button id="demoMode" aria-pressed="false">Demo</button></div><button class="primary" id="open" hidden>Choose dates</button></header>
 <button id="leaveStage" hidden title="Restore controls · Escape">Exit full view</button>
-<aside><small id="sector">CLOCK TOWER</small><h1 id="title">Tower overview</h1>
-<div id="stats"></div><div id="replayInfo" hidden></div><select hidden id="day" aria-label="Jump to day"></select>
+<aside aria-labelledby="title">
+<svg class="skyline" aria-hidden="true" viewBox="0 0 130 95" fill="none" stroke="currentColor" stroke-width=".85" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M10 80 33 53l7 9 18-23 14 18 14-9 28 26 20-24M13 86l21-19 7 2 9-12 9 8 16-9 8 5 24-17 26 21" opacity=".22"/>
+  <path d="M84 9a11 11 0 1 0 9 16A12 12 0 0 1 84 9Z" fill="currentColor" opacity=".8"/>
+  <path d="M53 9v6m-3-3h6m48 7v5m-2.5-2.5h5M15 32v4m-2-2h4m48-9v4m-2-2h4m54 6v5m-2.5-2.5h5M32 7v1m38-5v1m42 5v1M32 48v1m50-14v1"/>
+  <g fill="#1a202e">
+    <path d="M25 86V65l6-3h8V48l5-13 5 13v7h13v-9l5-12 5 12v10l15-1v-8q1-13 12-16 11 3 12 16v8h4l4-10 4 10v31Z"/>
+    <path d="M22 88V69m7-2v21m5-22v22m5-33h10v33m-10 0V55h10m-11-7h12m-11 3h10m-5-16v-5m-6 30h25m-25 4h25m-25 11h25m-25 3h25M62 88V55h10v33m-11-41h12m-11 4h10m-5-17v-5m4 28h43m-43 4h44M72 76q6-22 15 0v12m0-27v27m-1-38h26m-26-3h26m-13 0V27m-7 20q0-12 7-16 7 4 7 16m5 14v27m-25-16h26m-26 4h26m3 12V56h8v32"/>
+    <circle cx="79.5" cy="59" r="3.6"/><path d="M79.5 57v2l1.5 1"/>
+  </g>
+  <path d="M44 54v-3m23-1v-2m24 6v-2m4 2v-2m4 2v-2m4 2v-2m4 2v-2M44 68v4m9-4v4m5-4v4m9-10v4m0 4v4m25-9v4m5-4v4m5-4v4m5-4v4m12-10v3m0 5v3m-75 6v3m14-3v3" stroke-width="1.7" stroke="#ffdd95"/>
+  <path d="M21 27c2-10 24-11 33-5l6-3-1 5 3 4-7-1c-6 8-30 9-34 0Zm0 0 34-2m-25-4q-4 5 1 11m15-12q4 5 0 11m-16 2 6 5h8l5-7"/>
+</svg>
+<small id="sector">DAEMONSHIRE</small><h1 id="title">Journal</h1>
+<div class="spokenSummary"><span id="stats"></span> · <span id="counter"></span></div>
+<dl class="tallies" aria-hidden="true">
+  <div><dt id="sessionUnit">Sessions</dt><dd id="sessionCount">0</dd></div>
+  <div><dt id="eventUnit">Events</dt><dd id="eventCount">0</dd></div>
+  <div><dt id="dispatchUnit">Dispatches</dt><dd id="dispatchCount">0</dd></div>
+</dl>
+<div id="awaiting" aria-hidden="true" hidden></div>
+<div id="replayInfo" hidden></div><select hidden id="day" aria-label="Jump to day"></select>
 <div id="towerSwitch" role="group" aria-label="Tower by provider, active agent counts" hidden>
 <button id="towerBoth" aria-pressed="true">Both</button>
 <button id="towerClaude" aria-pressed="false">Claude</button>
 <button id="towerCodex" aria-pressed="false">Codex</button>
 </div>
-<div id="counter"></div>
 <div id="coverage" hidden></div>
 <button id="agentPeak" hidden>Peak activity</button>
 <button id="filePeak" hidden>Show busiest file groups</button>
 <button id="nextHelper" hidden>Next sub-agent →</button>
-<section><div class="row"><small id="feedTitle">JOURNAL</small><i></i><button id="viewAll">View all ↗</button></div><div id="workPanel" hidden>
-<div class="row"><label for="followAgent">Work in focus</label><select id="followAgent" aria-label="Follow a gnome"></select></div>
+<section><div class="row journalHeading"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 6Q8 3 2 4v14q6-1 10 2 4-3 10-2V4q-6-1-10 2v14M17 4v7l1.5-1.5L20 11V4"/></svg><small id="feedTitle">Recent activity</small>
+<label for="followAgent">Work in focus</label><i></i><select id="followAgent" aria-label="Follow a gnome"></select><button id="viewAll">View all ↗</button></div>
+<div id="workPanel" hidden>
 <div id="workDetails"></div>
-<div class="row"><small id="recentTitle">RECENT ACTIVITY</small><i></i><button id="hideDetails" aria-pressed="false">Hide names &amp; text</button></div>
+<div class="row"><small id="recentTitle">Recent activity</small><i></i><button id="hideDetails" aria-pressed="false">Hide names &amp; text</button></div>
 </div><div id="feed"></div></section></aside>
 <footer><div class="bar"><button id="restart" title="Restart">↺</button><button class="primary" id="play" aria-label="Pause">Ⅱ</button><div class="time"><b id="clock"></b><span id="end"></span></div>
 <span id="liveNote" role="status" hidden></span><button id="replayWrites" hidden>Replay file activity</button><button id="stop" hidden>Stop live</button><div class="track"><canvas id="ticks"></canvas><input id="seek" type="range" min="0" max="10000" value="0" aria-label="Replay position"></div>
@@ -76,18 +96,27 @@
 <div id="filters" hidden><div class="row"><span id="count"></span><i></i><button id="all">Select all</button><button id="clear">Clear files</button></div>
 <details id="reviewFiles"><summary>Review files by last modified date</summary><div id="list"></div></details></div>
 <div class="row actions"><i></i><button id="import" class="primary" >Replay sessions</button></div></dialog>
-<dialog id="report"><div class="row"><small id="reportLabel">DAEMONSHIRE</small><i></i><button id="dismiss" aria-label="Close report">✕</button></div>
-<h2 id="reportHeading">Activity report</h2><small>TOWER HONORS · SELECT TO REVISIT</small><div id="honors"></div><div id="metrics"></div><p id="reportNote"></p><button class="primary" id="again">Replay from start</button></dialog>
-<dialog id="history" aria-label="Activity history">
-<div class="row"><small>DAEMONSHIRE  /  ACTIVITY</small><i></i><button id="back" aria-label="Close activity">✕</button></div>
-<h2>Activity log</h2>
-<p>Select an event to inspect it. Press Play to resume playback or return to the latest live activity.</p>
-<div class="row"><input type="search" id="search" placeholder="Search by project, file, action or character…" aria-label="Search activity">
+<dialog id="report" aria-labelledby="reportHeading">
+  <div class="reportHead">
+    <div><small id="reportLabel">Daemonshire</small><h2 id="reportHeading">Activity report</h2></div>
+    <button class="dismiss" id="dismiss" aria-label="Close report">✕</button>
+  </div>
+  <dl id="reportCounts"></dl>
+  <dl id="metrics"></dl>
+  <div class="honorsHead"><h3 id="honorsHeading">Tower honors</h3><span id="honorsCount"></span></div>
+  <div id="honors" role="group" aria-labelledby="honorsHeading"></div>
+  <div class="reportEnd"><p id="reportNote"></p><button id="again">Replay from start</button></div>
+</dialog>
+<dialog id="history" aria-labelledby="historyHeading">
+<div class="row dialogTitle"><div><small>DAEMONSHIRE</small><h2 id="historyHeading">Activity log</h2></div><i></i><button class="dismiss" id="back" aria-label="Close activity">✕</button></div>
+<div class="row historyFilters"><div class="searchBox">
+<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+<input type="search" id="search" placeholder="Search projects, files, actions or gnomes" aria-label="Search activity"></div>
 <select id="filterTeam" aria-label="Provider"><option value="">All sources</option><option>Codex</option><option>Claude Code</option><option>Work Mode</option></select>
 <select id="filterKind" aria-label="Action"><option value="">All events</option><option value="File change">File activity</option><option value="Request">Requests</option><option value="Survey">Research</option><option value="Construct">Edits</option><option value="Execute">Commands</option><option value="Deploy drone">Delegation</option><option value="Transmit">Messages</option><option value="Tool call">Other tools</option><option value="Tool result">Results</option><option value="Response">Replies</option><option value="Fault">Faults</option><option value="Aborted">Cancellations</option><option value="Launch">Turn starts</option><option value="Return">Turn ends</option></select></div>
-<div class="row"><label class="opt"><input type="checkbox" id="privacy"> Hide names &amp; text</label><i></i><span id="matches"></span></div>
+<div class="row resultBar"><span id="matches" role="status"></span><i></i><label class="opt"><input type="checkbox" id="privacy"> Hide names &amp; text</label></div>
 <div id="rows"></div>
-<div class="row"><button id="earlier">← Earlier</button><i></i><button id="later">Later →</button></div>
+<div class="row pageControls"><p>Select an event to inspect it. Press Play to resume.</p><i></i><button id="earlier">← Earlier</button><button id="later">Later →</button></div>
 </dialog>
 <button id="pinnedEvent" hidden></button>
 <div id="status" role="status"></div>

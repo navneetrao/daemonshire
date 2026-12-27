@@ -13,6 +13,22 @@ export function durationLabel(e){
   const d=e.elapsed
   return d==null?'':d<1000?d+' ms':d<60000?(d/1000).toFixed(1)+' s':Math.floor(d/60000)+'m '+Math.floor((d%60000)/1000)+'s'
 }
+// Paths are fixed artwork. Session text is always inserted as text nodes.
+const journalMarks=new Map([
+  ['Request','M20 11a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-4-.9L3 20l1.3-4.6A8.5 8.5 0 1 1 20 11ZM8 9h7m-7 4h4'],
+  ['Response','M3 21 15 9M6 18l1-7L15 3a4.2 4.2 0 0 1 6 6l-3 3h-4l2 2-3 3-7 1Z'],
+  ['Survey','M16.5 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0ZM15 15.5l5 5'],
+  ['Construct','M4 20l1-5L17 3l4 4L9 19l-5 1Zm10-14 4 4M5 15l4 4m4 1h7'],
+  ['Execute','M4 6l6 6-6 6M12 18h8'],
+  ['Transmit','M21 3 3 10l8 3 3 8 7-18ZM11 13 21 3'],
+  ['Deploy drone','M9 5h6v5H9zM3 16h6v5H3zm12 0h6v5h-6zM12 10v3m-6 3v-3h12v3'],
+  ['Launch','M5 12h14m-7-7 7 7-7 7'],
+  ['Return','M4 12l5 5L20 6'],
+  ['Tool result','M20 5v6a4 4 0 0 1-4 4H4m5-5-5 5 5 5'],
+  ['Fault','M12 3 2 20h20L12 3Zm0 6v4m0 3v.4'],
+  ['Aborted','M6 6l12 12M6 18 18 6'],
+  ['File change','M14 3H5v18h14V8l-5-5Zm0 0v5h5M9 12h6m-6 4h4']
+])
 export function logPanel({jump,play,clock}){
   const el=id=>document.getElementById(id)
   const history=el('history'), rows=el('rows')
@@ -20,17 +36,22 @@ export function logPanel({jump,play,clock}){
   let log=[],demoMode=false,privateView=false,prior=false,results=[],page=0,current=0
   let sourceFilter='',timer,exactAgent=null,pin=false,expanded=false
   const stamp=new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'})
+  const shortTime=new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'})
   const number=e=>String(e.agent+1).padStart(2,'0')
   const name=e=>'Gnome '+number(e)
   const at=e=>demoMode?clock(e.at):stamp.format(e.t)
   const station=e=>roomNames[roomFor(e)]
-  function context(e){
+  function context(e,format='full'){
     const who=e.marker?'Reported helper':e.fileGroup?'File group':e.fileGroup===''?'Shared files':e.src==='Work Mode'?'Workspace':'Gnome'
+    if(format==='compact'){
+      const provider=e.src==='Claude Code'?'Claude':e.src
+      return provider+' · '+(e.child&&!e.marker?'Sub-agent':who)+' '+number(e)
+    }
     const fields=[e.src,who+' '+number(e)]
     if(e.fileGroup&&!privateView)fields.push(e.fileGroup)
     if(e.child)fields.push('Sub-agent')
     if(!privateView&&e.project)fields.push(e.project)
-    fields.push(at(e))
+    if(format==='full')fields.push(at(e))
     return fields.join('  ·  ')
   }
   function extra(e){
@@ -45,12 +66,20 @@ export function logPanel({jump,play,clock}){
     }
     return pieces.filter(Boolean).join('  ·  ')
   }
+  function preview(e){
+    const detail=privateView?'':[e.outcome,e.excerpt,e.purpose,e.file,e.detail,e.assignment]
+      .find(text=>text&&text!=='[…]'&&text!=='…')
+    const result=e.kind==='Tool result'?(e.code===0?'Completed':'Returned'):''
+    const exit=e.code!=null&&!(result&&e.code===0)?'Exit '+e.code:''
+    return [result,durationLabel(e),exit,detail].filter(Boolean).join(' · ')
+  }
   const agents=new Map()
   let following=null,optionsKey=''
   function field(parent,label,text,code=false){
     if(!text)return
     const line=document.createElement('span'),key=document.createElement('b')
     line.className='journalField'
+    line.setAttribute('data-field',label)
     key.textContent=label
     const value=document.createElement(code?'code':'span')
     value.textContent=text
@@ -92,7 +121,7 @@ export function logPanel({jump,play,clock}){
     }
     select.value=following===null?'':String(following)
     select.disabled=!choices.length
-    el('recentTitle').textContent=following===null?'RECENT ACTIVITY':'GNOME '+number({agent:following})+' HISTORY'
+    el('recentTitle').textContent=following===null?'Recent activity':'Gnome '+number({agent:following})+' history'
     let i=index
     if(following!==null){
       const entries=agents.get(following)
@@ -159,24 +188,38 @@ export function logPanel({jump,play,clock}){
   }
   function row(i,full){
     const e=log[i],b=document.createElement('button')
-    b.className='event'+(i===current?' current':'')
-    b.style.setProperty('--c',e.src==='Claude Code'?'#ffa475':'#67e3cf')
-    b.style.setProperty('--lens',lensColor(e.agent))
-    b.setAttribute('aria-label','Jump to '+describe(e,privateView)+' '+context(e))
-    b.title='Pause and inspect this event'
     const rich=full||expanded
-    const fields=[['strong',describe(e,privateView)],['span',context(e)]]
-    if(!rich)fields.push(['em',extra(e)])
-    for(const [tag,text] of fields){
-      const child=document.createElement(tag);child.textContent=text;b.append(child)
+    b.className='event'+(rich?' detailed':'')+(i===current?' current':'')
+    b.style.setProperty('--lens',lensColor(e.agent))
+    const description=describe(e,privateView)+' · '+context(e)+' · '+station(e)
+    b.setAttribute('aria-label','Jump to '+description)
+    b.title=rich?'Pause and inspect this event':description+'\nPause and inspect this event'
+    // Compact entries show the filename and result in the detail line.
+    const title=rich?describe(e,privateView):e.kind==='Fault'?describe(e,true):e.label||e.kind
+    const fields=[['strong',title],['span',context(e,rich?'source':'compact')],['small',station(e)]]
+    if(!rich){
+      const detail=preview(e)
+      if(detail)fields.push(['em',detail])
     }
+    fields.push(['time',rich||demoMode?at(e):shortTime.format(e.t)])
+    for(const [tag,text] of fields){
+      const child=document.createElement(tag)
+      if(tag==='span')child.className='eventMeta'
+      child.textContent=text;b.append(child)
+    }
+    const mark=document.createElement('span')
+    mark.className='journalMark'
+    mark.setAttribute('aria-hidden','true')
+    const path=journalMarks.get(e.kind)||'M4 5h16v14H4zM8 9l3 3-3 3m5 0h3'
+    mark.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+path+'"/></svg>'
+    b.setAttribute('data-kind',e.kind)
+    b.append(mark)
     if(rich){
       if(!privateView){
         field(b,e.kind==='Request'?'Request':e.final?'Reply':'Update',e.excerpt)
         if(full&&!e.excerpt)field(b,'Task',e.assignment)
       }
       toolFields(b,e)
-      field(b,'Room',station(e))
     }
     b.onclick=()=>{
       if(full)history.close()
@@ -203,7 +246,7 @@ export function logPanel({jump,play,clock}){
   function show(){
     const first=page*pageSize,last=Math.min(results.length,first+pageSize)
     rows.replaceChildren()
-    el('matches').textContent=results.length?(first+1)+'–'+last+' of '+results.length.toLocaleString():'No matching events'
+    el('matches').textContent=results.length?(first+1)+'–'+last+' of '+results.length.toLocaleString()+(results.length===1?' event':' events'):'No matching events'
     for(let i=first;i<last;i++)rows.append(row(results[i],true))
     el('earlier').disabled=first===0;el('later').disabled=last===results.length
     rows.scrollTop=0

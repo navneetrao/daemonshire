@@ -140,10 +140,33 @@ let helperStarts=[]
 $('nextHelper').onclick=()=>{
   if(helperStarts.length)revisit(helperStarts.find(i=>i>idx)??helperStarts[0])
 }
-function sessionStats(){
+const compactCount=new Intl.NumberFormat(undefined,{notation:'compact',maximumFractionDigits:1})
+function setTally(id,count,label){
+  const value=$(id+'Count'),exact=count.toLocaleString()
+  value.textContent=count>=10000?compactCount.format(count):exact
+  value.title=exact+' '+label
+  $(id+'Unit').textContent=label
+}
+function showSessionStats(){
   const n=totals[0]?.[1]||0
-  const kind=events.some(e=>e.fileGroup!=null)?' track':events.some(e=>e.src==='Work Mode')?' source':' session'
-  return n+kind+(n===1?'':'s')+' · '+events.length.toLocaleString()+(events.length===1?' event':' events')
+  const kind=events.some(e=>e.fileGroup!=null)?'track':events.some(e=>e.src==='Work Mode')?'source':'session'
+  const unit=kind+(n===1?'':'s'),eventUnit=events.length===1?'event':'events'
+  setTally('session',n,unit)
+  setTally('event',events.length,eventUnit)
+  // Keep full counts and provider context in the spoken summary, even for abbreviated numbers.
+  $('stats').textContent=n.toLocaleString()+' '+unit+' · '+events.length.toLocaleString()+' '+eventUnit
+}
+function showDispatches(count,waiting,provider=''){
+  const unit=provider?'working':count===1?'dispatch':'dispatches'
+  const value=count.toLocaleString()
+  const summary=(provider?provider+' · ':'')+value+' '+unit
+  const notice=waiting?waiting.toLocaleString()+' awaiting input':''
+  const text=summary+(notice?' · '+notice:'')
+  if($('counter').textContent===text)return
+  $('counter').textContent=text
+  setTally('dispatch',count,unit)
+  $('awaiting').hidden=!waiting
+  $('awaiting').textContent=notice
 }
 function labelScene(){
   tour=demo||live?null:replayTour(events,duration)
@@ -175,38 +198,51 @@ function labelScene(){
   $('open').hidden=demo
   $('open').disabled=!!live&&!live.config
   $('open').textContent=live?'Paths & feed':'Choose dates'
-  $('sector').textContent=live&&!events.length?'LIVE  /  WAITING':demo?'CLOCK TOWER  /  DEMO':[...new Set(events.map(e=>e.src))].join(' + ').toUpperCase()
-  $('stats').textContent=sessionStats()
+  $('sector').textContent=live&&!events.length?'LIVE  /  WAITING':demo?'DEMO SESSIONS':[...new Set(events.map(e=>e.src))].join(' + ').toUpperCase()
+  showSessionStats()
   $('replayInfo').hidden=demo||!!live
   $('replayInfo').textContent=contextText
   $('context').textContent=demo?'Click a gnome for its journal · In 3D, drag to rotate or click a room to zoom':contextText
-  $('reportLabel').textContent=(live?'LIVE':demo?'DEMO':'LOCAL')+' / DAEMONSHIRE'
-  $('reportHeading').textContent='Activity report'
+  $('reportLabel').textContent='Daemonshire  /  '+(live?'Live':demo?'Demo':'History')
   tower.controls(agent=>activityUI.open(playing,agent),revisit,ids=>activityUI.open(playing,ids))
   lastIndex=-1;seeked=true
 }
 let resumeReport=false
 function showReport(){
   resumeReport=playing;play(false)
-  $('metrics').replaceChildren()
-  for(const [name,value] of totals){
-    if(demo&&name==='Busiest day')continue
-    const row=document.createElement('div'),num=document.createElement('b')
-    num.textContent=value.toLocaleString();row.append(name,num);$('metrics').append(row)
+  const counts=new Map(totals)
+  if(demo)counts.delete('Busiest day')
+  function metric(list,name){
+    const row=document.createElement('div'),label=document.createElement('dt'),num=document.createElement('dd')
+    label.textContent=name
+    num.textContent=counts.get(name).toLocaleString()
+    row.append(label,num);list.append(row)
   }
+  $('reportCounts').replaceChildren()
+  for(const name of ['Recorded events','Requests','Responses']){
+    if(counts.has(name))metric($('reportCounts'),name)
+    counts.delete(name)
+  }
+  $('metrics').replaceChildren()
+  for(const name of counts.keys())metric($('metrics'),name)
   $('honors').replaceChildren()
+  let earnedCount=0
   honors.forEach(([title,description],slot)=>{
     const index=story.earned[slot],earned=index>=0&&index<=idx
     const button=document.createElement('button'),icon=document.createElement('canvas')
-    icon.className='medal';tower.paintMedal(icon,slot)
+    icon.className='medal';icon.setAttribute('aria-hidden','true');tower.paintMedal(icon,slot)
     const label=document.createElement('strong'),info=document.createElement('span')
-    label.textContent=title+(earned?'  ↗':'')
+    label.textContent=title
     info.textContent=description
+    if(earned)earnedCount++
+    button.setAttribute('aria-label',title+(earned?'. Revisit event. ':'. Not yet earned. ')+description)
+    if(earned)button.title='Revisit the event that earned this honor'
     button.disabled=!earned;button.append(icon,label,info)
     button.onclick=()=>{$('report').close();revisit(index)}
     $('honors').append(button)
   })
-  $('reportNote').textContent=(demo?'Synthetic demo. ':'Full selection. ')+'One dispatch represents one assistant response record. '+'Counts reflect recorded events. A response does not guarantee successful completion.'
+  $('honorsCount').textContent=earnedCount+' of '+honors.length+' earned'
+  $('reportNote').textContent=(demo?'Synthetic demo. ':live?'Live feed. ':'Full selection. ')+'One dispatch represents one recorded assistant response. A response does not guarantee successful completion.'
   $('report').showModal()
 }
 $('reportBtn').onclick=showReport
@@ -298,9 +334,9 @@ function example(){
   const records=[]
   for(let cycle=0;cycle<8;cycle++)workers.forEach((worker,agent)=>{
     const action=worker.actions[cycle%worker.actions.length]
-    records.push({t:(cycle*12+agent)*1000,agent,...action,child:agent%3!==0,src:agent%2?'Claude Code':'Codex',project:['Daemonshire · Belfry','Daemonshire · Observatory','Daemonshire · Skyport'][cycle%3]})
+    records.push({t:(cycle*12+agent)*1000,agent,...action,child:agent%3!==0,src:agent%2?'Claude Code':'Codex',project:'Daemonshire'})
   })
-  workers.forEach((worker,agent)=>records.push({t:95000,agent,...worker.actions[0],child:agent%3!==0,src:agent%2?'Claude Code':'Codex',project:'Daemonshire · Belfry'}))
+  workers.forEach((worker,agent)=>records.push({t:95000,agent,...worker.actions[0],child:agent%3!==0,src:agent%2?'Claude Code':'Codex',project:'Daemonshire'}))
   load(records,true)
 }
 function toggle(){if(now>=duration&&!ending)rewind();if(finished)rewind();play(!playing)}
@@ -882,9 +918,7 @@ function frame(ts){
   ctx.fillStyle='white';ctx.fillRect(ratio*w-1,0,2,38)
   $('clock').textContent=clock(now);$('seek').value=ratio*10000
   const waiting=onDuty.filter(e=>e.waiting&&(!towerSource||e.src===towerSource)).length
-  const summary=towerSource?towerSource+' · '+plan.counts[towerSource]+' working':
-    events[idx].packages.toLocaleString()+(events[idx].packages===1?' dispatch':' dispatches')
-  $('counter').textContent=summary+(waiting?' · '+waiting+' awaiting input':'')
+  showDispatches(towerSource?plan.counts[towerSource]:events[idx].packages,waiting,towerSource)
   tower.drawStage({viewport:stageInsets,moments,opening:seeked&&pinned===null&&opening,privateView:!!$('privacy').checked,now,delta,cinema:false,playing,actors:plan.visible,hidden:plan.hidden,packages:events[idx].packages,ending,focus:events[idx].agent,rate,whimsy:reducedMotion?'off':'both',whimsySeed,jump:seeked})
   if(live)firstLiveFrame=false
   if(ending>=1&&!finished){finished=true;showReport()}
@@ -928,7 +962,7 @@ function startLive(){
   $('badge').textContent='LIVE';$('day').hidden=true
   $('viewAll').disabled=$('reportBtn').disabled=true
   $('stop').hidden=$('liveNote').hidden=false
-  $('counter').textContent='';contextText='Local live feed'
+  showDispatches(0,0);contextText='Local live feed'
   labelScene();dialog.close();play(true)
   return pollLive(live)
 }
@@ -956,7 +990,7 @@ async function pollLive(watch){
         activityUI.bind(events,false,true)
         now=events.at(-1).at;duration=now+5
         $('viewAll').disabled=$('reportBtn').disabled=false
-        $('stats').textContent=sessionStats()
+        showSessionStats()
         $('sector').textContent=[...new Set(events.map(e=>e.src))].join(' + ').toUpperCase()
         lastIndex=-1
       }
