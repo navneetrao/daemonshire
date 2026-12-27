@@ -14,13 +14,13 @@ export function towerCamera(yaw,pitch){
 export function createCutaway(c,rooms,art,selector){
  const {sin,cos,PI,min,max}=Math
  const clamp=(n,lo,hi)=>min(hi,max(lo,n))
- let camera=towerCamera(-.135,.395),selected=-1,enabled=true
+ let camera=towerCamera(-.24,.49),selected=-1,enabled=true
  let bounds=[],medals=[],time=0,frame,transition
  const animate=typeof globalThis.matchMedia==='function'&&!globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches
  const materials=[
-  ['#321b19','#6b3421','#984b26','#e1934d','#572519'],
-  ['#2a1b23','#69482e','#ca843c','#ffdf86','#8b491a'],
-  ['#110f1a','#231928','#463036','#765045','#342331']
+  ['#1c1719','#493023','#67442c','#bc8c52','#35261f'],
+  ['#242126','#58432c','#987045','#d4b785','#57432d'],
+  ['#151922','#33333c','#4b464d','#807c7b','#272a32']
  ]
  const hues=['#80ccff','#ffb054','#ff8024','#86ff83']
  const point=(...p)=>camera.point(...p)
@@ -85,6 +85,204 @@ export function createCutaway(c,rooms,art,selector){
   beam(x-6,y-8,z-5,12,3,10,1)
   glow(a,13,'#fff8a99e')
  }
+ function lantern(x,y,z,hue='#ffc681'){
+  // The chain, cage and glass occupy separate planes; they turn with the room.
+  const at=(u,v,d)=>point(x+u,y+v,z+d)
+  line(at(0,-45,0),at(0,-7,0),2.2,'#211d25')
+  for(let i=-41;i<-8;i+=6){
+   const p=at(0,i,0)
+   c.strokeStyle='#89715a';c.lineWidth=.85;c.beginPath();c.ellipse(...p,2,3.1,0,0,PI*2);c.stroke()
+  }
+  beam(x-9,y-9,z-7,18,4,14,2)
+  glow(at(0,4,2),52,hue+'51')
+  polygon([at(-6,-5,6),at(6,-5,6),at(5,14,6),at(-5,14,6)],'#f6b85dd1')
+  polygon([at(-6,-5,-5),at(-6,-5,6),at(-5,14,6),at(-5,14,-5)],'#9f652c')
+  const flicker=animate?1+.08*sin(time*7.3+x)+.04*sin(time*13.7):1
+  glow(at(0,5,7),17*flicker,'#ffdf9d9c')
+  for(const dx of [-7,7])line(at(dx,-6,7),at(dx*.8,15,7),2,'#30232a')
+  beam(x-9,y+14,z-7,18,4,15,2)
+  line(at(0,-6,8),at(0,15,8),1.1,'#5c4437')
+ }
+ function masonry(x,y,z,w,h,d){
+  beam(x,y,z,w,h,d,2)
+  const courses=Math.ceil(h/17)
+  for(let row=0;row<courses;row++){
+   const top=y+row*17,height=min(15,y+h-top)
+   if(height<1)continue
+   for(let col=0;col<Math.ceil(w/35)+1;col++){
+    const left=max(x,x+col*35-(row%2)*17),right=min(x+w,x+(col+1)*35-(row%2)*17)
+    if(right-left<3)continue
+    const variation=(row*13+col*7)%5
+    const shades=['#3c3a42','#48424a','#51494e','#38373e','#46434a']
+    polygon([point(left+1,top+1,z+d+.3),point(right-1,top+1,z+d+.3),point(right-1,top+height,z+d+.3),point(left+1,top+height,z+d+.3)],shades[variation])
+    line(point(left+2,top+1,z+d+.5),point(right-2,top+1,z+d+.5),.7,'#afa08b55')
+   }
+  }
+ }
+ function foundation(){
+  if(selected>=0)return
+  // A solid, stepped stone footing anchors the cutaway in a physical world.
+  beam(10,640,-23,1180,9,360,2)
+  masonry(16,649,-18,1168,27,348)
+  beam(7,675,-27,1186,7,366,2)
+  for(const x of [20,580,1160]){
+   beam(x,641,304,31,34,35,2)
+   line(point(x+1,642,340),point(x+30,642,340),1,'#b4a286')
+  }
+  // Moss stays in the damp joints, away from the occupied floor.
+  for(let i=0;i<42;i++){
+   const x=28+i*27.4,z=332+(i%3)*2
+   line(point(x,676-i%4,z),point(x+6+i%7,675-i%4,z),1.7,i%2?'#596547':'#364836')
+  }
+ }
+ function furnishings(n){
+  const [a,b]=rooms[n],floor=b+215
+  const p=(x,y,z)=>point(a+x,floor+y,z)
+  const block=(x,y,z,w,h,d,m=0)=>beam(a+x,floor+y,z,w,h,d,m)
+  function contact(x,z,w,d){
+   const dx=(x-280)*.16,dz=38
+   for(let i=0;i<3;i++){
+    const spread=i*3
+    polygon([p(x-w/2,0,z-d/2),p(x+w/2,0,z-d/2),p(x+w/2+dx+spread,0,z+d/2+dz),p(x-w/2+dx-spread,0,z+d/2+dz)],'#0a0b1420')
+   }
+   for(let i=4;i>=0;i--){
+    const spread=2+i*2
+    polygon([p(x-w/2-spread,0,z-d/2-spread),p(x+w/2+spread,0,z-d/2-spread),p(x+w/2+spread,0,z+d/2+spread),p(x-w/2-spread,0,z+d/2+spread)],'#0a0b1425')
+   }
+  }
+  function chest(x,z){
+   contact(x+23,z+18,52,40)
+   block(x,-32,z,47,30,35)
+   for(const offset of [3,22,41])block(x+offset,-34,z-1,3,33,38,2)
+   block(x-2,-35,z-2,51,5,39)
+   for(let i=0;i<4;i++)line(p(x+6,-27+i*7,z+36),p(x+40,-27+i*7,z+36),.8,'#25181ca3')
+   const latch=p(x+24,-20,z+39)
+   circle(latch,3,'#bd9661');circle(latch,1,'#241d25')
+  }
+  function barrel(x,z){
+   contact(x,z,38,33)
+   const ring=(y,r)=>Array.from({length:17},(_,j)=>p(x+Math.cos(j*PI/8)*r,y,z+sin(j*PI/8)*r))
+   const top=ring(-49,16),waist=ring(-25,21),bottom=ring(-2,16)
+   for(let i=0;i<8;i++){
+    const j=i+8
+    polygon([top[i],top[i+1],waist[i+1],bottom[i+1],bottom[i],waist[i]],i%2?'#69452f':'#4c352c')
+    polygon([top[j],top[j+1],waist[j+1],bottom[j+1],bottom[j],waist[j]],j%2?'#845d3d':'#5d402d')
+    line(top[j],bottom[j],.65,'#241c2266')
+   }
+   polygon(top,'#73543c')
+   for(const [y,r] of [[-43,18],[-12,18]]){
+    const ps=ring(y,r)
+    for(let i=0;i<16;i++)line(ps[i],ps[i+1],3.8,'#38363d')
+    for(let i=0;i<8;i++)line(ps[i],ps[i+1],.8,'#b2a68c')
+   }
+   line(p(x-13,-50,z-3),p(x+13,-50,z-3),.8,'#2c2324')
+   circle(p(x,-50,z),2.8,'#342728')
+  }
+  function table(x,z){
+   contact(x+31,z+18,70,45)
+   for(const u of [0,54])for(const d of [3,28])block(x+u,-44,z+d,7,44,7)
+   block(x-5,-49,z-3,73,7,45)
+   block(x-6,-50,z-4,75,2,47,1)
+   for(const u of [15,37])line(p(x+u,-50,z-3),p(x+u,-50,z+42),.9,'#352223')
+  }
+  if(n===0){
+   table(64,75)
+   for(let j=0;j<3;j++){
+    block(73+j*3,-56-j*6,81,29,6,24,j===1?2:0)
+    line(p(75+j*3,-52-j*6,106),p(99+j*3,-52-j*6,106),1.4,'#c9b58a')
+   }
+   polygon([p(106,-51,82),p(126,-51,84),p(124,-51,111),p(103,-51,109)],'#b9a782')
+   for(let i=0;i<4;i++)line(p(108,-51.3,88+i*4),p(121,-51.3,90+i*4),.6,'#534638')
+   lantern(a+126,b+157,110)
+   chest(477,81)
+  }else if(n===1){
+   chest(56,91);chest(76,43)
+   barrel(496,103);barrel(466,65)
+   for(let i=0;i<4;i++){
+    const path=Array.from({length:25},(_,j)=>p(497+(20-i*3)*Math.cos(j*PI/12),-1-i*.6,155+(12-i*1.5)*sin(j*PI/12)))
+    for(let j=0;j<24;j++)line(path[j],path[j+1],2,'#8e7452')
+   }
+  }else if(n===2){
+   contact(102,102,73,43)
+   block(81,-26,83,36,26,35)
+   block(84,-51,89,30,25,24,2)
+   block(73,-58,84,49,9,34,2)
+   polygon([p(73,-58,85),p(52,-52,93),p(73,-49,112)],'#767a82')
+   line(p(73,-58,85),p(121,-58,85),1.4,'#ccc6b2')
+   barrel(490,104)
+   // Embers in the quench-side brazier cast a localized warm glow.
+   block(470,-13,148,38,13,31,2)
+   const flicker=animate?1+.08*sin(time*9):1
+   glow(p(488,-15,162),38*flicker,'#ee8b3566',.7)
+   for(let j=0;j<7;j++)circle(p(477+j*4,-14,153+(j*7)%19),1.5,j%2?'#f8bb69':'#ad4829')
+  }else{
+   table(63,88)
+   for(const [x,z,h,hue] of [[76,100,17,'#72ad93'],[94,113,24,'#b58eae'],[112,96,13,'#c8ac6d']]){
+    block(x,-51-h,z,10,h,10,2)
+    polygon([p(x+1,-50-h,z+11),p(x+9,-50-h,z+11),p(x+9,-52,z+11),p(x+1,-52,z+11)],hue)
+    line(p(x+3,-51-h,z+11.5),p(x+3,-55,z+11.5),1,'#f0e9cd99')
+    block(x+2,-55-h,z+2,6,4,6)
+   }
+   chest(478,87)
+   barrel(500,145)
+  }
+ }
+ function vault(n){
+  const [a,b]=rooms[n]
+  // Deep stone ribs and timber joists make the ceiling readable at the cut edge.
+  beam(a-9,b-11,-18,578,17,27,2)
+  beam(a-12,b-14,-20,584,4,31,0)
+  // Cut the ceiling away; only the narrow side joists remain above the floor.
+  for(const x of [a-7,a+560]){
+   beam(x,b-7,9,7,11,300,0)
+   line(point(x,b-7,10),point(x,b-7,309),1,'#bc916153')
+  }
+  for(const x of [a-7,a+548]){
+   masonry(x,b+6,8,20,209,22)
+   for(const y of [b+20,b+174])beam(x-3,y,6,26,8,28,2)
+  }
+  // Two small sconces leave the middle of each room open to the workers.
+  for(const x of [a+26,a+534])lantern(x,b+96,99,n===3?'#d8d995':'#ffc681')
+ }
+ function floorSurface(n,a,b){
+  const stone=n!==1
+  const palettes=stone?
+   [['#424148','#45434a','#3b3c44','#51494b'],['#454047','#4d4549','#3b3b43','#53494c'],['#333c3e','#394342','#343b40','#424843']][n===0?0:n===2?1:2]:
+   ['#67432e','#795036','#5d3d2e','#82563b']
+  const tileW=stone?70:47,tileD=stone?62:103
+  const f=(x,z)=>point(a+x,b+215,z)
+  // Each slab is an actual floor polygon, with recessed mortar and a lit lip.
+  for(let row=0;row<Math.ceil(310/tileD);row++){
+   for(let col=0;col<Math.ceil(560/tileW)+1;col++){
+    const x=max(0,col*tileW-(stone&&row%2?tileW/2:0))
+    const end=min(560,(col+1)*tileW-(stone&&row%2?tileW/2:0))
+    if(end-x<3)continue
+    const z=row*tileD,far=min(310,z+tileD),key=(col*7+row*13+n*11)%4
+    polygon([f(x+.8,z+.8),f(end-.8,z+.8),f(end-.8,far-.8),f(x+.8,far-.8)],palettes[key])
+    line(f(x+1,z+1),f(end-1,z+1),.85,'#cfbca42b')
+    line(f(x+1,z+1),f(x+1,far-1),.8,'#e8d6b419')
+    line(f(x+1,far-.5),f(end-1,far-.5),1.3,'#16172287')
+    if(stone&&(col+row)%4===0){
+     const cx=x+(end-x)*.56
+     line(f(cx,z+9),f(cx-8,z+19),.6,'#16192070')
+     line(f(cx-8,z+19),f(cx-6,z+29),.55,'#16192070')
+    }
+    if(!stone)for(let j=0;j<3;j++){
+     const gx=x+8+j*11
+     line(f(gx,z+7),f(gx+2*sin(col+j),far-8),.55,'#25181769')
+    }
+   }
+  }
+  // Cool skylight recedes into warm local pools, rather than lighting every tile equally.
+  const p=f(0,0),q=f(560,310),shade=c.createLinearGradient(...p,...q)
+  shade.addColorStop(0,'#12223761');shade.addColorStop(.47,'#17101a0f');shade.addColorStop(1,'#100d1899')
+  polygon([f(0,0),f(560,0),f(560,310),f(0,310)],shade)
+  for(const side of [0,560]){
+   const g=c.createLinearGradient(...f(side,0),...f(side?side-38:38,0))
+   g.addColorStop(0,'#100c18d1');g.addColorStop(1,'#100c1800')
+   polygon([f(side,0),f(side?side-38:38,0),f(side?side-38:38,310),f(side,310)],g)
+  }
+ }
  function plane(origin,ex,ey,paint){
   c.save()
   c.transform(ex[0]-origin[0],ex[1]-origin[1],ey[0]-origin[0],ey[1]-origin[1],...origin)
@@ -106,7 +304,7 @@ export function createCutaway(c,rooms,art,selector){
   enabled=selector.value!=='classic'
   selected=-1
   transition=null
-  if(!enabled)camera=towerCamera(-.135,.395)
+  if(!enabled)camera=towerCamera(-.24,.49)
  }
  function layout(w,h,t,delta=.016){
   time=t;bounds=[];medals=[]
@@ -116,7 +314,7 @@ export function createCutaway(c,rooms,art,selector){
    const ps=[[0,0,0],[560,0,0],[560,215,0],[560,215,310],[0,215,310],[0,215,0]].map(([x,y,z])=>point(a+x,b+y,z))
    bounds.push([n,ps])
    for(const [x,y] of ps){
-    x0=min(x0,x-19);x1=max(x1,x+19);y0=min(y0,y-20);y1=max(y1,y+36)
+    x0=min(x0,x-24);x1=max(x1,x+24);y0=min(y0,y-26);y1=max(y1,y+(selected<0&&n>1?78:42))
    }
   }
   frame={scale:min(w/(x1-x0),h/(y1-y0)),x:(x0+x1)/2,y:(y0+y1)/2}
@@ -136,9 +334,16 @@ export function createCutaway(c,rooms,art,selector){
   glow([cx,cy+h*.16],h*.53,'#9c483c66',.66)
   for(let i=0;i<145;i++){
    const x=((.618034*i+1+camera.yaw*.056)%1)*w,y=((.34361*i+.02+camera.pitch*.05)%1)*h
-   circle([x,y],.36+(i%5)*.157,i%6?'#bfd3fe69':'#ffd299a0')
-   if(i%13===0)glow([x,y],6,'#ffeab15c')
+   circle([x,y],.25+(i%5)*.12,i%6?'#bfd3fe35':'#ffd29960')
   }
+  // Distant silhouettes and low mist establish an exterior behind the lit interior.
+  for(let layer=0;layer<3;layer++){
+   const base=h*(.61+layer*.13),parallax=camera.yaw*(14+layer*31)
+   const ps=[[0,h]]
+   for(let i=0;i<=32;i++)ps.push([i*w/32+parallax,base-h*(.02+.075*((i*7+layer*3)%11)/11)])
+   ps.push([w,h]);polygon(ps,['#1b1e2d','#161b28','#111722'][layer])
+  }
+  glow([cx,h*.91],w*.65,'#71859518',.17)
   c.restore()
  }
  function cog(x,y,r,angle){
@@ -254,7 +459,10 @@ export function createCutaway(c,rooms,art,selector){
    c.fillStyle=shade;c.fillRect(0,0,560,215)
   })
   plane(f(0,0),f(1,0),f(0,1),()=>{
-   c.drawImage(img,0,img.naturalHeight*215/350,img.naturalWidth,img.naturalHeight*135/350,0,-.7,560,311)
+   c.fillStyle='#201b24';c.fillRect(0,-.7,560,311)
+  })
+  floorSurface(n,a,b)
+  plane(f(0,0),f(1,0),f(0,1),()=>{
    const g=c.createLinearGradient(0,0,0,310)
    g.addColorStop(0,'#3512181a');g.addColorStop(.44,'#230f1524');g.addColorStop(1,'#110d1dba')
    c.fillStyle=g;c.fillRect(0,0,560,310)
@@ -271,6 +479,7 @@ export function createCutaway(c,rooms,art,selector){
    floorTrim(n)
   })
   drawInterior(c,n,img,camera,time,paint,{origin:rooms[n],beam,column,lamp,bolt,line,polygon,circle,glow,plane})
+  furnishings(n)
   // Ceiling cast and amber light shafts from the fixtures above the work floor.
   const cast=c.createLinearGradient(...w(0,0),...w(0,66))
   cast.addColorStop(0,'#12091668');cast.addColorStop(1,'#1d111400')
@@ -310,6 +519,7 @@ export function createCutaway(c,rooms,art,selector){
    const [u,v]=point(x,b+12,32)
    cog(u,v,14,x===a+1?time*.25:-time*.25)
   }
+  vault(n)
  }
  function ledge(n){
   const [a,b]=rooms[n],y=b+215
@@ -336,6 +546,7 @@ export function createCutaway(c,rooms,art,selector){
   }
  }
  function structure(paint){
+  foundation()
   framework()
   for(const n of [2,3,0,1])if(active(n))paintRoom(n,layer=>paint(n,layer))
  }
@@ -349,8 +560,9 @@ export function createCutaway(c,rooms,art,selector){
    // Preserve the painted doorway at the back edge of each floor.
    const local=p.x-a-280
    const along=min(1,z/92)
-   const x=a+280+local*(1-.128*along)
+   const x=a+280+local*(1-.06*along)
    const depth=z+along*(161-z)*.54
+   p.worldX=x;p.worldZ=depth
    ;[p.x,p.y]=point(x,b+215,depth)
    p.s*=.78+.00156*depth
    p.z=depth
@@ -376,6 +588,17 @@ export function createCutaway(c,rooms,art,selector){
   const [a,b]=rooms[p.inside]
   const from=point(a+[280,293,280,310][p.inside],b+215,0)
   const dx=clamp((p.x-from[0])*.23,-32,32)
+  // Project the worker silhouette onto the floor, away from the room's light.
+  // Its endpoints use the same world camera as the stone joints and contact patch.
+  const floorY=b+215,x=p.worldX,z=p.worldZ
+  const base=point(x,floorY,z),side=point(x+p.s,floorY,z)
+  const head=point(x+(x-a-280)*.23,floorY,z+78)
+  c.save()
+  c.globalAlpha=.21;c.filter='brightness(0)'
+  c.transform((side[0]-base[0])/p.s,(side[1]-base[1])/p.s,(base[0]-head[0])/p.s,(base[1]-head[1])/p.s,...base)
+  const row=p.e.src==='Claude Code'?1:0,col=p.inside===0?1:p.inside===1?2:0
+  c.drawImage(art[4],col*512,row*512,512,512,-p.s/2,-p.s,p.s,p.s)
+  c.restore()
   // Foreshortened reflection in the varnish. Use the same frame and
   // provider palette as the visible worker.
   if(!p.moving&&!p.e.waiting&&!p.e.waking){
@@ -404,7 +627,7 @@ export function createCutaway(c,rooms,art,selector){
   wall:(x,y)=>camera.wall(x,y),pick:roomForPoint,
   badgeAt(x,y){return medals.findIndex(([u,v])=>Math.hypot(x-u,y-v)<20)},
   angles(){return [camera.yaw,camera.pitch]},
-  rotate([a,b],x,y){transition=null;camera=towerCamera(clamp(a-x*.003,-.36,.36),clamp(b+y*.002,.36,.465))},
+  rotate([a,b],x,y){transition=null;camera=towerCamera(clamp(a-x*.003,-.46,.46),clamp(b+y*.002,.36,.6))},
   open(n){
    if(!enabled)return
    transition=animate&&frame?{from:frame,progress:0}:null

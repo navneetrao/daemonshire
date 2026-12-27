@@ -33,6 +33,8 @@ Offer **3D Tower** by default and **2D Tower** as the only other view. Both use 
 
 [web/diorama.js](web/diorama.js) projects the walls, floors, balconies and workers through a shared camera. [web/interiors.js](web/interiors.js) places parts of the paintings at different depths. The Observatory telescope stands on a stepped platform, the Skyport airship moves against the skyline, the Forge clock projects from the chimney and the Alchemy Lab vessel sits in front of its pipework. Limit rotation so the painted layers stay aligned.
 
+Use a grounded fantasy RPG setting for the 3D view: individually projected stone slabs and timber planks, a stepped masonry foundation, cutaway ceiling joists and chain-hung lanterns. Give each room solid furnishings, including book tables, cargo chests, barrels, an anvil and potion bottles. Project their shadows onto the floors, with cool ambient light and warm local lantern pools. Keep these visual changes within the 3D renderer and retain Live startup, the two-option view menu and automatic idle animations.
+
 Fit the tower between the controls. Collapse the compact journal when it would shrink the scene. In 3D, let users focus a room by clicking its background, fill the window, zoom up to 300% and pan. Apply the same camera transform to clicks on workers, medals and grouped sessions. Respect reduced motion during camera transitions and idle animations.
 
 ## 5. Connect playback and the journal

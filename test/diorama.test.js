@@ -11,7 +11,7 @@ const noop=()=>{}
 const grad=()=>({addColorStop:noop})
 
 test('the four projected floors meet their walls and separate all five workstations',()=>{
- for(const yaw of [-.36,0,.36])for(const pitch of [.36,.465]){
+ for(const yaw of [-.46,0,.46])for(const pitch of [.36,.6]){
   const camera=towerCamera(yaw,pitch)
   const scene=createCutaway({},rooms,[],selector())
   scene.rotate([yaw,pitch],0,0)

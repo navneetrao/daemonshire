@@ -21,6 +21,8 @@ At 100%, drag to turn or tilt the tower. Click the background of a room to focus
 
 The cutaway wraps the original artwork around angled side walls, with recessed passages and raised platforms. Try turning the Skyport to see the airship move against the distant city. The telescope, airship, clock and glass vessel use layers of the original paintings at different depths. The camera has a limited range so these layers and the painted characters stay in view. Camera transitions respect the system setting for reduced motion.
 
+The 3D rooms use stone slab and timber floors, a masonry foundation, hanging lanterns and solid furniture. Turn or tilt the tower to see the sides of the worktables, cargo chests, barrels and anvil, and the shadows falling across the floor. The 2D view retains the original paintings.
+
 ## Adaptive towers
 
 Each room has five benches. Sub-agents get individual gnomes until more than five workers are active in that room. Then the room groups its helpers and gives primary sessions priority. Other rooms keep their helpers. Sleeping gnomes use spare benches. Select the gold count in a room to see the grouped workers’ journal entries. Select an entry to bring that gnome into view while paused.
