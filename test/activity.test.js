@@ -65,11 +65,18 @@ test('log links tools to requests, applies exact gnome filter, hides personal de
  const events=[{agent:0,kind:'Request',excerpt:'Replace logo'},{agent:100,kind:'Response'},{agent:0,kind:'Construct',file:'header.ts',label:'Edit file'}].map(e=>({...e,src:'Codex',project:'Site',at:1}))
  panel.bind(events,true);panel.feed(2)
  assert.equal(events[2].assignment,'Replace logo')
+ const recent=nodes.feed.children[0]
+ assert.deepEqual(recent.children.slice(0,5).map(child=>child.textContent),
+   ['Edit file','Codex · Gnome 01','Forge','header.ts','01:00'])
+ assert.match(recent.title,/Site/)
+ recent.onclick();assert.equal(selected,2)
  panel.open(true,0)
  assert.equal(nodes.rows.children.length,2)
  nodes.rows.children[1].onclick();assert.equal(selected,2)
  nodes.privacy.checked=true;nodes.privacy.onchange()
  assert.doesNotMatch(JSON.stringify(nodes.rows),/header.ts|Replace logo|Site/)
+ assert.doesNotMatch(JSON.stringify(nodes.feed),/header.ts|Replace logo|Site/)
+ assert.equal(nodes.feed.children[0].children[2].textContent,'Forge')
  assert.equal(nodes.rows.children.length,2)
  panel.open(true,new Set([100,101]))
  assert.equal(nodes.rows.children.length,1)

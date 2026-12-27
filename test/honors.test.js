@@ -55,7 +55,8 @@ test('perched owls inspect waiting workers and the beam links to the exact event
    assert.equal(drawn.length,4)
    render([{agent:7,kind:'Survey',waiting:true,needsInput:true}])
    assert.ok(drawn.some(([x,y])=>x===512&&y===512))
-   click(356,361);assert.equal(inspected,7)
+   click(356,361);assert.equal(inspected,undefined)
+   click(932,361);assert.equal(inspected,7)
    click(688,461);assert.equal(jumped,6)
  }finally{delete globalThis.document}
 })

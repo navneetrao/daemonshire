@@ -1,6 +1,6 @@
 # Daemonshire user guide
 
-Daemonshire displays local Codex and Claude Code sessions in a four-room clock tower. The local launcher opens in Live mode. The full tower stays in view. Click a gnome to inspect its session or use **View all** in the Journal to search the whole replay. Teal hats represent Codex and copper hats represent Claude Code.
+Daemonshire displays local Codex and Claude Code sessions in a four-room clock tower. The local launcher opens in Live mode. The offline HTML file opens in Demo. Click a gnome to inspect its session or use **View all** in the Journal to search the whole replay. Teal hats represent Codex and copper hats represent Claude Code.
 
 | Room | What sends a gnome here |
 | --- | --- |
@@ -10,6 +10,29 @@ Daemonshire displays local Codex and Claude Code sessions in a four-room clock t
 | Alchemy Lab | Commands, tests and other tool calls |
 
 Matched tool returns keep the gnome in the room associated with the original action. A dispatch counts an assistant response record. Durations, paths through the tower and couriers are illustrative. The journal retains every recognized event, including those compressed into the same playback frame.
+
+## Tower camera
+
+Press **F** or select the expand icon next to the zoom controls to fill the window. **Escape** restores the controls. If the condensed journal would crowd the tower, select **Journal** to open it.
+
+Use **+** and **−** or scroll over the tower to zoom up to 300%. Drag to pan while zoomed in, or hold **Shift** and drag to rotate. Click the zoom percentage or press **0** to fit the view again.
+
+At 100%, drag to turn or tilt the tower. Click the background of a room to focus on it. Click again or press Escape to return to the overview. The view menu switches between **3D Tower** and **2D Tower**. Selecting a view keeps the current replay position and journal. A focused room only shows the workers inside it. The four honors remain available under Report.
+
+The Three.js overview shows two towers under one night sky. A timber footbridge connects the Forge and Alchemy Lab on the same level. Above them, the clock bridge leads from the open Skyport to the steps of the Observatory. The steel ribs stay in place as the shutters slide back and the telescope rises. When the telescope is idle, it lowers and the shutters close. Camera transitions respect reduced motion. The 2D view retains the original paintings.
+
+### Inside the four rooms
+
+Click a room in **3D Tower** to zoom in. The overview and close-ups share the same four animated interiors, each with five workstations. Add `#tower-demo` to the local address for a populated full-window overview. The local server and standalone file include the engine and artwork. Browsers without WebGL 2 use the painted cutaway.
+
+| Room | What to look for | Live on the local server | Full-window Demo |
+| --- | --- | --- | --- |
+| Observatory | Brass telescope, rotating orrery and star charts | `#observatory` | `#observatory-demo` |
+| Skyport | Moored airship, rigging, capstan and cargo crane | `#skyport` | `#skyport-demo` |
+| Forge | Hearth, anvil, bellows and quenching trough | `#forge` | `#forge-demo` |
+| Alchemy Lab | Glowing retort, mixing cauldron and distillation bench | `#alchemy` | `#alchemy-demo` |
+
+Append a fragment from the table to the local server address before opening it. Without a fragment the server starts in Live. In Live, rooms can be empty. Each worker represents a session. Hover for details or click to inspect the journal. In full-window view, captions appear on hover. Click an empty area to return to the tower.
 
 ## Adaptive towers
 
@@ -48,7 +71,7 @@ The launcher uses a free loopback port. Alternatively, `npm start` serves http:/
 
 Requests and answers bring an owl to a gnome. Replies, messages and delegation send owls out. The Skyport represents the tower post when a recipient is unknown. A waiting gnome has a perched owl you can click to inspect that session. Short bursts of events share effects to keep the tower readable.
 
-The four medals on the central beam light up as you watch. Click a medal or select it under **Report** to pause on the exact event. In Demo, look for the Phoenix at 00:23.
+The four medals on the central beam light up as you watch. Click a medal or select it under **Report** to pause on the exact event. In Demo, look for the Phoenix at 00:33.
 
 | Medal | First recorded event that earns it |
 | --- | --- |
@@ -96,9 +119,9 @@ Start the local launcher and choose **Live → Paths & feed**. The first run mon
 
 Enter a folder or a single `.jsonl` file using an absolute path or a path beginning with `~/`. A provider configuration directory with a `sessions` or `projects` child also works. Select **Check paths**, then **Apply live settings**. The provider, Work Mode preference and explicit paths are saved in `~/.config/daemonshire/feeds.json` on this computer. **Restore defaults** clears both fields. Apply to save. History uses the same paths and keeps its own provider selection. Choose **Edit paths** in the calendar to change both paths and refresh the selected dates. In Demo or during a replay, **Session paths** opens the same editor without interrupting the loaded session. Manual imports stay separate.
 
-Each gnome has tinted goggles matching its journal dot and caption stripe. Each room has a permanently open passage painted into its back wall. Workers leave through one door and enter the next room through its door. Gnomes keep the same size regardless of motion and crowd size. Seeking places everyone at their stations immediately. Captions describe the last recorded action once a gnome reaches its station. **Hide names & text** in the journal suppresses filenames on the stage.
+Each gnome has tinted goggles matching its journal dot and caption stripe. In 3D, workers use the Observatory library stair, the Skyport causeway, the Forge spiral stair or the Alchemy arcade. They take the lower footbridge between the Forge and Alchemy Lab and the clock bridge for other trips between towers. Seeking places everyone at their stations immediately. Captions describe the last recorded action once a gnome reaches its station. **Hide names & text** in the journal suppresses filenames on the stage.
 
-Live mode needs the local launcher. It checks the selected providers for new files and complete JSONL lines about every two seconds. It starts with up to ten minutes of activity from the last 2 MiB of each recently modified file. Very long lines, earlier context and events that have not been flushed to disk may be missing. The live window holds up to 2,000 events. Each watch expires after five minutes without polling. Press Play to catch up after pausing. **Stop live** keeps the current window as a paused replay if any events arrived.
+Live mode needs the local launcher. It checks the selected providers for new files and complete JSONL lines about every two seconds. It starts with up to ten minutes of activity from the last 2 MiB of each recently modified file. Very long lines, earlier context and events that have not been flushed to disk may be missing. The live window holds up to 2,000 events. Each watch expires after five minutes without polling. Press Play to catch up after pausing. Choose **History** or **Demo** to leave Live mode.
 
 **Journal** opens **Work in focus** alongside the tower. Follow the latest activity across agents or select one gnome. The summary connects the current request with the latest action, proposed files, command and test results, and assistant updates available up to the playback position. The 30 most recent matching entries appear below. **View all** pauses the view and opens the selected gnome’s history or the full journal when following latest activity. **Hide names & text** masks names, prompts, commands and results in both views. File-only activity cannot recover requests or authors. Logs are read-only. Send messages and respond to approvals in Codex or Claude Code.
 
@@ -132,4 +155,4 @@ At 2× and 5×, walking speeds up. At 10×, 50× and during Smart tour, gnomes g
 
 ## Development
 
-Run `node tools/standalone.js` after changing the web sources and `npm test` for the parser and simulated playback tests. The tower uses original AI-generated room illustrations and character sheets, Canvas effects and a Blender-rendered articulated messenger owl and gears. Rebuild the mechanical parts with `SAMPLES=16 blender -b --factory-startup -P tools/rook.py`, then rebuild the standalone HTML.
+Run `node tools/standalone.js` after changing the web sources and `npm test` for the parser, playback and scene tests. Three.js renders the towers, interiors, workers and birds. The painted fallback uses original AI-generated room illustrations and character sheets, Canvas effects and a Blender-rendered articulated messenger owl and gears. Rebuild the mechanical parts with `SAMPLES=16 blender -b --factory-startup -P tools/rook.py`, then rebuild the standalone HTML.

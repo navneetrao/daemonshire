@@ -1,8 +1,10 @@
 import {replayTour,fileGroupPeak,planTower,honors,towerStory,towerFrame,initTower,assignLenses,createShift} from './tower.js'
 import {logPanel} from './activity.js'
+import {initMusicPlayer} from './music.js'
 import {groupWorkspaceFiles,replayWarning,replayBudget,ReplayLimit,production,indexDays,dateKey,summarize,timeline,readEvents,monthRange,recentDays,dateRange} from './parse.js'
 const $=s=>document.getElementById(s),dialog=document.querySelector('dialog')
-if(matchMedia('(prefers-reduced-motion: reduce)').matches)$('whimsy').value='off'
+initMusicPlayer()
+const reducedMotion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
 let live=null,expanded=false,savedReplay=null
 let events=[],now=0,duration=0,playing=true,lastIndex=-1,demo=true,whimsySeed=Math.random()
 const clock=t=>[Math.floor(t/60),Math.floor(t%60)].map(n=>String(n).padStart(2,'0')).join(':')
@@ -18,7 +20,72 @@ function play(p){
   playing=p;$('play').textContent=p?'Ⅱ':'▶';$('play').setAttribute('aria-label',p?'Pause':'Play')
 }
 const stage=document.querySelector('#towerCanvas')
-const tower=initTower(stage,stage.getContext('2d'))
+const tower=initTower(stage,stage.getContext('2d'),$('cameraView'))
+let fullView=false,stageInsets,previousZoom,previousCamera
+const headerBar=document.querySelector('header'),transport=document.querySelector('footer')
+function measureStage(){
+  const w=stage.clientWidth,h=stage.clientHeight
+  const active3D=$('cameraView').value!=='classic'
+  document.body.classList.toggle('cutaway',active3D)
+  $('zoomTools').hidden=!active3D
+  $('fillStage').hidden=!active3D
+  if(!active3D){stageInsets=undefined;return}
+  // Use the actual heights, including wrapped controls on narrow screens.
+  const top=fullView?0:Math.ceil(headerBar.getBoundingClientRect?.().bottom??50)
+  const bottom=fullView?0:Math.ceil(h-(transport.getBoundingClientRect?.().top??h-58))
+  const rail=Math.max(250,Math.min(w*.214,335))+w*.024+8
+  const desktop=w>960&&h>=645
+  // Never shrink the overview to make room for the condensed journal.
+  const tucked=fullView||!desktop||w-rail<(h-top-bottom)*1.52
+  document.body.classList.toggle('tucked',tucked)
+  document.body.style.setProperty('--stage-top',top+'px')
+  document.body.style.setProperty('--stage-bottom',bottom+'px')
+  const left=fullView||!desktop?0:expanded?w*.495:tucked?0:rail
+  stageInsets={left,top,bottom}
+}
+function updateCamera(){
+  if(previousCamera!==$('cameraView').value){
+    previousCamera=$('cameraView').value
+    measureStage()
+  }
+  if(previousZoom===tower.zoom)return
+  previousZoom=tower.zoom
+  $('fitTower').textContent=Math.round(100*tower.zoom)+'%'
+  $('zoomOut').disabled=tower.zoom<=1
+  $('zoomIn').disabled=tower.zoom>=3
+}
+function fillWindow(on){
+  fullView=on
+  document.body.classList.toggle('fullView',on)
+  $('leaveStage').hidden=!on
+  $('fillStage').setAttribute('aria-pressed',String(on))
+  measureStage()
+  const target=on?stage:$('fillStage')
+  target.focus?.({preventScroll:true})
+}
+$('zoomIn').onclick=()=>tower.magnify(1.25)
+$('zoomOut').onclick=()=>tower.magnify(.8)
+$('fitTower').onclick=()=>tower.fit()
+$('fillStage').onclick=()=>fillWindow(true)
+$('leaveStage').onclick=()=>fillWindow(false)
+if(typeof ResizeObserver!=='undefined'){
+  const observer=new ResizeObserver(measureStage)
+  observer.observe(headerBar);observer.observe(transport)
+}
+window.addEventListener('keydown',event=>{
+  if(document.querySelector('dialog[open]')||$('cameraView').value==='classic')return
+  if(event.key==='Escape'){
+    if(fullView)fillWindow(false)
+    else if(tower.zoom>1)tower.fit()
+    else tower.overview()
+    return
+  }
+  if(event.ctrlKey||event.metaKey||event.altKey||['SELECT','INPUT','TEXTAREA'].includes(event.target.tagName))return
+  if(event.key==='f'&&!event.repeat)fillWindow(!fullView)
+  if(event.key==='+'||event.key==='=')tower.magnify(1.25)
+  if(event.key==='-')tower.magnify(.8)
+  if(event.key==='0')tower.fit()
+})
 const currentShift=createShift()
 let story=towerStory([]),lastSequence=0,playedThrough=-1
 function revisit(index){
@@ -29,6 +96,7 @@ function resize(){
   const ratio=Math.min(devicePixelRatio,2)
   stage.width=stage.clientWidth*ratio;stage.height=stage.clientHeight*ratio
   stage.getContext('2d').setTransform(ratio,0,0,ratio,0,0)
+  measureStage()
 }
 resize();window.addEventListener('resize',resize)
 let pinned=null,seeked=false,tour=null,tourTime=null
@@ -61,9 +129,10 @@ function arrangeTower(actors){
 $('monitor').onclick=()=>{
   expanded=!expanded
   document.body.classList.toggle('expanded',expanded)
-  $('monitor').textContent=expanded?'Close journal':'Journal'
-  $('monitor').setAttribute('aria-pressed',String(expanded))
+  $('monitor').textContent=expanded?'Collapse Journal':'Expand Journal'
+  $('monitor').setAttribute('aria-expanded',String(expanded))
   activityUI.expand(expanded)
+  measureStage()
   if(expanded)document.querySelector('aside').scrollTop=0
 }
 $('pinnedEvent').onclick=()=>activityUI.open(playing,events[idx].agent)
@@ -73,10 +142,33 @@ let helperStarts=[]
 $('nextHelper').onclick=()=>{
   if(helperStarts.length)revisit(helperStarts.find(i=>i>idx)??helperStarts[0])
 }
-function sessionStats(){
+const compactCount=new Intl.NumberFormat(undefined,{notation:'compact',maximumFractionDigits:1})
+function setTally(id,count,label){
+  const value=$(id+'Count'),exact=count.toLocaleString()
+  value.textContent=count>=10000?compactCount.format(count):exact
+  value.title=exact+' '+label
+  $(id+'Unit').textContent=label
+}
+function showSessionStats(){
   const n=totals[0]?.[1]||0
-  const kind=events.some(e=>e.fileGroup!=null)?' track':events.some(e=>e.src==='Work Mode')?' source':' session'
-  return n+kind+(n===1?'':'s')+' · '+events.length.toLocaleString()+(events.length===1?' event':' events')
+  const kind=events.some(e=>e.fileGroup!=null)?'track':events.some(e=>e.src==='Work Mode')?'source':'session'
+  const unit=kind+(n===1?'':'s'),eventUnit=events.length===1?'event':'events'
+  setTally('session',n,unit)
+  setTally('event',events.length,eventUnit)
+  // Keep full counts and provider context in the spoken summary, even for abbreviated numbers.
+  $('stats').textContent=n.toLocaleString()+' '+unit+' · '+events.length.toLocaleString()+' '+eventUnit
+}
+function showDispatches(count,waiting,provider=''){
+  const unit=provider?'working':count===1?'dispatch':'dispatches'
+  const value=count.toLocaleString()
+  const summary=(provider?provider+' · ':'')+value+' '+unit
+  const notice=waiting?waiting.toLocaleString()+' awaiting input':''
+  const text=summary+(notice?' · '+notice:'')
+  if($('counter').textContent===text)return
+  $('counter').textContent=text
+  setTally('dispatch',count,unit)
+  $('awaiting').hidden=!waiting
+  $('awaiting').textContent=notice
 }
 function labelScene(){
   tour=demo||live?null:replayTour(events,duration)
@@ -108,36 +200,51 @@ function labelScene(){
   $('open').hidden=demo
   $('open').disabled=!!live&&!live.config
   $('open').textContent=live?'Paths & feed':'Choose dates'
-  $('sector').textContent=live&&!events.length?'LIVE  /  WAITING':demo?'CLOCK TOWER  /  DEMO':[...new Set(events.map(e=>e.src))].join(' + ').toUpperCase()
-  $('stats').textContent=sessionStats()
-  $('context').textContent=demo?'Click a gnome for its journal · Click an earned medal to revisit the moment':contextText
-  $('reportLabel').textContent=(live?'LIVE':demo?'DEMO':'LOCAL')+' / DAEMONSHIRE'
-  $('reportHeading').textContent='Activity report'
+  $('sector').textContent=live&&!events.length?'LIVE  /  WAITING':demo?'DEMO SESSIONS':[...new Set(events.map(e=>e.src))].join(' + ').toUpperCase()
+  showSessionStats()
+  $('replayInfo').hidden=demo||!!live
+  $('replayInfo').textContent=contextText
+  $('context').textContent=demo?'Click a gnome for its journal · In 3D, drag to rotate or click a room to zoom':contextText
+  $('reportLabel').textContent='Daemonshire  /  '+(live?'Live':demo?'Demo':'History')
   tower.controls(agent=>activityUI.open(playing,agent),revisit,ids=>activityUI.open(playing,ids))
   lastIndex=-1;seeked=true
 }
 let resumeReport=false
+function metric(list,name,value){
+  const row=document.createElement('div'),label=document.createElement('dt'),num=document.createElement('dd')
+  label.textContent=name
+  num.textContent=value.toLocaleString()
+  row.append(label,num);list.append(row)
+}
 function showReport(){
   resumeReport=playing;play(false)
-  $('metrics').replaceChildren()
-  for(const [name,value] of totals){
-    if(demo&&name==='Busiest day')continue
-    const row=document.createElement('div'),num=document.createElement('b')
-    num.textContent=value.toLocaleString();row.append(name,num);$('metrics').append(row)
+  const counts=new Map(totals)
+  if(demo)counts.delete('Busiest day')
+  $('reportCounts').replaceChildren()
+  for(const name of ['Recorded events','Requests','Responses']){
+    if(counts.has(name))metric($('reportCounts'),name,counts.get(name))
+    counts.delete(name)
   }
+  $('metrics').replaceChildren()
+  for(const [name,value] of counts)metric($('metrics'),name,value)
   $('honors').replaceChildren()
+  let earnedCount=0
   honors.forEach(([title,description],slot)=>{
     const index=story.earned[slot],earned=index>=0&&index<=idx
     const button=document.createElement('button'),icon=document.createElement('canvas')
-    icon.className='medal';tower.paintMedal(icon,slot)
+    icon.className='medal';icon.setAttribute('aria-hidden','true');tower.paintMedal(icon,slot)
     const label=document.createElement('strong'),info=document.createElement('span')
-    label.textContent=title+(earned?'  ↗':'')
+    label.textContent=title
     info.textContent=description
+    if(earned)earnedCount++
+    button.setAttribute('aria-label',title+(earned?'. Revisit event. ':'. Not yet earned. ')+description)
+    if(earned)button.title='Revisit the event that earned this honor'
     button.disabled=!earned;button.append(icon,label,info)
     button.onclick=()=>{$('report').close();revisit(index)}
     $('honors').append(button)
   })
-  $('reportNote').textContent=(demo?'Synthetic demo. ':'Full selection. ')+'One dispatch represents one assistant response record. '+'Counts reflect recorded events. A response does not guarantee successful completion.'
+  $('honorsCount').textContent=earnedCount+' of '+honors.length+' earned'
+  $('reportNote').textContent=(demo?'Synthetic demo. ':live?'Live feed. ':'Full selection. ')+'One dispatch represents one recorded assistant response. A response does not guarantee successful completion.'
   $('report').showModal()
 }
 $('reportBtn').onclick=showReport
@@ -229,9 +336,9 @@ function example(){
   const records=[]
   for(let cycle=0;cycle<8;cycle++)workers.forEach((worker,agent)=>{
     const action=worker.actions[cycle%worker.actions.length]
-    records.push({t:(cycle*12+agent)*1000,agent,...action,child:agent%3!==0,src:agent%2?'Claude Code':'Codex',project:['Daemonshire · Belfry','Daemonshire · Observatory','Daemonshire · Skyport'][cycle%3]})
+    records.push({t:(cycle*12+agent)*1000,agent,...action,child:agent%3!==0,src:agent%2?'Claude Code':'Codex',project:'Daemonshire'})
   })
-  workers.forEach((worker,agent)=>records.push({t:95000,agent,...worker.actions[0],child:agent%3!==0,src:agent%2?'Claude Code':'Codex',project:'Daemonshire · Belfry'}))
+  workers.forEach((worker,agent)=>records.push({t:95000,agent,...worker.actions[0],child:agent%3!==0,src:agent%2?'Claude Code':'Codex',project:'Daemonshire'}))
   load(records,true)
 }
 function toggle(){if(now>=duration&&!ending)rewind();if(finished)rewind();play(!playing)}
@@ -257,7 +364,7 @@ $('historyMode').onclick=()=>{
   }else return openLoader(false)
 }
 document.onkeydown=e=>{
-  if(e.code==='Space'&&!dialog.open&&!$('report').open&&!$('history').open&&!['SELECT','BUTTON'].includes(e.target.tagName)){e.preventDefault();toggle()}
+  if(e.code==='Space'&&!dialog.open&&!$('report').open&&!$('history').open&&!['SELECT','BUTTON','INPUT','TEXTAREA'].includes(e.target.tagName)){e.preventDefault();toggle()}
 }
 let wasPlaying
 $('open').onclick=()=>openLoader(!!live)
@@ -447,7 +554,12 @@ function updateMode(){
   count()
   if(!settings)return refreshIndex()
 }
-$('manual').onclick=()=>{manual=!manual;return updateMode()}
+$('manual').onclick=()=>{
+  manual=!manual
+  const updated=updateMode()
+  $(manual?'folder':provider).focus?.()
+  return updated
+}
 function range(){
   switch($('period').value){
     case 'dates':return dateRange($('from').value,$('through').value)
@@ -460,6 +572,22 @@ function sizeText(n){
   if(n<1048576)return Math.ceil(n/1024)+' KB'
   return n>=1073741824?(n/1073741824).toFixed(2)+' GB':(n/1048576).toFixed(1)+' MB'
 }
+const replayDate=new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',year:'numeric'})
+function selectionOverview({start,end},sessions,events,children,workspaces,bytes){
+  const counts=$('selectionCounts'),details=$('selectionDetails')
+  counts.replaceChildren();details.replaceChildren()
+  $('rangeHeading').textContent=start==null?'All dates':replayDate.formatRange(start,end-1)
+  const filesOnly=!sessions&&workspaces>0
+  if(filesOnly)metric(counts,'Workspaces',workspaces)
+  else metric(counts,'Sessions',sessions)
+  metric(counts,'Events',events)
+  if(sessions)metric(details,'Sub-agents',children)
+  if(sessions&&workspaces)metric(details,'Workspaces',workspaces)
+  if(bytes)metric(details,'Matching files',sizeText(bytes))
+  $('filesOnly').hidden=!filesOnly
+  $('rangeOverview').hidden=false
+  $('selection').className='spokenSummary'
+}
 function renderCalendar(){
   const grid=$('calendar'),custom=$('period').value==='dates'
   $('dates').hidden=!custom
@@ -467,11 +595,19 @@ function renderCalendar(){
   matching=[]
   let windowRange
   try{windowRange=range();monthRange($('month').value)}
-  catch{$('selection').textContent='Choose valid dates in chronological order.';count();return}
+  catch{
+    $('rangeOverview').hidden=$('groupOption').hidden=true
+    $('selection').className=''
+    $('selection').textContent='Choose valid dates in chronological order.'
+    count();return
+  }
   const {daily,helpers,matches,bytes,events}=summarize(manual?indexed.filter(f=>selected.has(f.id)):indexed,windowRange)
   const warning=replayWarning(matches.length,events)
   matching=warning?[]:matches
   const {start,end}=monthRange($('month').value)
+  const first=windowRange.start==null?null:dateKey(windowRange.start)
+  const last=first&&dateKey(windowRange.end-1)
+  const today=dateKey(Date.now())
   for(const label of ['Su','Mo','Tu','We','Th','Fr','Sa']){
     const day=document.createElement('span');day.textContent=label;grid.append(day)
   }
@@ -481,13 +617,17 @@ function renderCalendar(){
     const key=dateKey(cursor),n=daily.get(key)||0,button=document.createElement('button')
     const badge=document.createElement('b')
     const incomplete=!manual&&+cursor<=unindexedUntil
-    badge.textContent=incomplete?'…':n?n.toLocaleString():scan?'…':'–'
+    badge.textContent=incomplete?'…':n?n.toLocaleString():scan?'…':''
     const children=helpers.get(key)||0
     if(children&&!incomplete){
-      badge.textContent+=' · '+children+'↳'
+      const tally=document.createElement('span')
+      tally.className='helperTally'
+      tally.textContent=' ↳'+children.toLocaleString()
+      badge.append(tally)
       button.title=children+' sub-agent session'+(children===1?'':'s')
     }
-    if(key===dateKey(Date.now()))button.setAttribute('aria-current','date')
+    if(key===today)button.setAttribute('aria-current','date')
+    if(key===first||key===last)button.setAttribute('data-endpoint','')
     button.textContent=cursor.getDate()
     button.append(badge)
     button.className=n?'populated':''
@@ -503,7 +643,7 @@ function renderCalendar(){
     }
     grid.append(button)
   }
-  const label=windowRange.start==null?'All dates':dateKey(windowRange.start)+(dateKey(windowRange.start)===dateKey(windowRange.end-1)?'':' → '+dateKey(windowRange.end-1))
+  const label=!first?'All dates':first===last?first:first+' → '+last
   const workspaces=matches.filter(f=>f.src==='Work Mode'&&!f.child).length
   $('groupOption').hidden=!workspaces
   $('groupFiles').disabled=!$('names').checked
@@ -516,6 +656,7 @@ function renderCalendar(){
   summary.push(events.toLocaleString()+' events')
   if(workspaces&&!sessions)summary.push('File activity only · No agent identities')
   if(bytes)summary.push(sizeText(bytes)+' in matching files')
+  selectionOverview(windowRange,sessions,events,children,workspaces,bytes)
   $('selection').textContent=summary.join(' · ')
   if(!job&&!scan){
     const hint=!matches.length&&indexed.length?'No activity on the selected dates. Pick a different day or source.':indexNote
@@ -604,7 +745,7 @@ async function refreshIndex(keepAnchor=false){
     }
     signal.throwIfAborted()
     const failed=pending.filter(f=>!f.days).length
-    indexNote=!files.length?(manual?'Add JSONL files or a folder to see daily counts.':'No logs found. Try another source or choose files manually.'):'Daily session counts · Select one day or two endpoints.'+(failed?' '+failed+' files unreadable.':'')
+    indexNote=!files.length?(manual?'Add JSONL files or a folder to see daily counts.':'No logs found. Try another source or choose files manually.'):'Select a day or two dates for a range.'+(failed?' '+failed+' files unreadable.':'')
     if(files.length&&!files.some(f=>Object.keys(f.days||{}).length))indexNote='No recognized events in these logs. '+failed+' files unreadable.'
     const skipped=files.reduce((n,f)=>n+(f.skipped||0),0)
     if(skipped)indexNote+=' '+skipped+' invalid or oversized lines skipped.'
@@ -746,13 +887,18 @@ const ticks=$('ticks'),ctx=ticks.getContext('2d')
 let bars=[]
 function frame(ts){
   const delta=Math.max(0,Math.min(.1,(ts-prev)/1000));prev=ts
-  if(!tower.ready()){requestAnimationFrame(frame);return}
+  if(!tower.ready()){
+    tower.drawLoading(stageInsets)
+    requestAnimationFrame(frame)
+    return
+  }
   if(!tower.valid()){$('status').textContent='Tower artwork unavailable. Reopen the full package.';return}
+  updateCamera()
   const smart=tour&&$('speed').value==='fit'
   const rate=live?1:smart?10:parseFloat($('speed').value)||1
   if(live&&!events.length){
     arrangeTower([])
-    tower.drawStage({now:0,delta,cinema:false,playing,actors:[],packages:0,ending:0,jump:seeked})
+    tower.drawStage({viewport:stageInsets,now:0,delta,cinema:false,playing,actors:[],packages:0,ending:0,jump:seeked})
     seeked=false;requestAnimationFrame(frame);return
   }
   const advancing=playing&&!dialog.open&&!live
@@ -808,10 +954,8 @@ function frame(ts){
   ctx.fillStyle='white';ctx.fillRect(ratio*w-1,0,2,38)
   $('clock').textContent=clock(now);$('seek').value=ratio*10000
   const waiting=onDuty.filter(e=>e.waiting&&(!towerSource||e.src===towerSource)).length
-  const summary=towerSource?towerSource+' · '+plan.counts[towerSource]+' working':
-    events[idx].packages.toLocaleString()+(events[idx].packages===1?' dispatch':' dispatches')
-  $('counter').textContent=summary+(waiting?' · '+waiting+' awaiting input':'')
-  tower.drawStage({moments,opening:seeked&&pinned===null&&opening,privateView:!!$('privacy').checked,now,delta,cinema:false,playing,actors:plan.visible,hidden:plan.hidden,packages:events[idx].packages,ending,focus:events[idx].agent,rate,whimsy:$('whimsy').value,whimsySeed,jump:seeked})
+  showDispatches(towerSource?plan.counts[towerSource]:events[idx].packages,waiting,towerSource)
+  tower.drawStage({viewport:stageInsets,moments,opening:seeked&&pinned===null&&opening,privateView:!!$('privacy').checked,now,delta,cinema:false,playing,actors:plan.visible,hidden:plan.hidden,packages:events[idx].packages,ending,focus:events[idx].agent,rate,whimsy:reducedMotion?'off':'both',whimsySeed,jump:seeked})
   if(live)firstLiveFrame=false
   if(ending>=1&&!finished){finished=true;showReport()}
   seeked=false
@@ -823,20 +967,12 @@ function disconnect(){
   clearTimeout(watch.timer);watch.controller.abort()
   if(watch.id)post('stop',undefined,{'X-Watch':watch.id}).catch(()=>{})
   document.body.classList.toggle('watching',false)
-  $('replayWrites').hidden=$('stop').hidden=$('liveNote').hidden=true
+  $('replayWrites').hidden=$('liveNote').hidden=true
   $('viewAll').disabled=$('reportBtn').disabled=false
 }
 $('replayWrites').onclick=()=>{
   const writes=events.filter(e=>e.src==='Work Mode')
   if(writes.length)load(writes,false,' · Work Mode activity')
-}
-$('stop').onclick=()=>{
-  disconnect()
-  if(events.length){
-    const copy=events.slice()
-    load(copy,false,' · stopped live feed')
-    play(false);moveTo(events.at(-1).at)
-  }else{example()}
 }
 function rememberHistory(){
   if(!live&&!demo)savedReplay={records:events,at:now,pin:pinned,playing:dialog.open?wasPlaying:playing,speed:$('speed').selectedIndex}
@@ -853,8 +989,8 @@ function startLive(){
   document.body.classList.toggle('watching',true)
   $('badge').textContent='LIVE';$('day').hidden=true
   $('viewAll').disabled=$('reportBtn').disabled=true
-  $('stop').hidden=$('liveNote').hidden=false
-  $('counter').textContent='';contextText='Local live feed'
+  $('liveNote').hidden=false
+  showDispatches(0,0);contextText='Local live feed'
   labelScene();dialog.close();play(true)
   return pollLive(live)
 }
@@ -882,7 +1018,7 @@ async function pollLive(watch){
         activityUI.bind(events,false,true)
         now=events.at(-1).at;duration=now+5
         $('viewAll').disabled=$('reportBtn').disabled=false
-        $('stats').textContent=sessionStats()
+        showSessionStats()
         $('sector').textContent=[...new Set(events.map(e=>e.src))].join(' + ').toUpperCase()
         lastIndex=-1
       }
@@ -900,4 +1036,11 @@ async function pollLive(watch){
 }
 
 requestAnimationFrame(frame)
-example()
+const entrance=/^#(observatory|skyport|forge|alchemy)(-demo)?$/.exec(globalThis.location?.hash)
+if(entrance)tower.enterRoom(['observatory','skyport','forge','alchemy'].indexOf(entrance[1]))
+if(entrance?.[2]||globalThis.location?.hash==='#tower-demo'){
+  example()
+  moveTo(14)
+  fillWindow(true)
+}else if(standalone)example()
+else startLive()
